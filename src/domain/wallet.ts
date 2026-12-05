@@ -1,5 +1,7 @@
-import type { DateRange, ModelApiToken, SiteStatus } from '@/types/api'
-import { formatMoney, formatQuota, quotaDisplay, quotaToUsd } from './format'
+import type { ModelApiToken } from '@/api/schemas/keys'
+import type { SiteStatus } from '@/api/schemas/site'
+import type { DateRange } from '@/utils/date'
+import { formatMoney, formatQuota, quotaDisplay, quotaToUsd } from '@/utils/format'
 
 /** Days covered by the "recent" spend: a week, or less when the server's log range limit is shorter. */
 export function recentDays(maxRangeDays: number | undefined): number {

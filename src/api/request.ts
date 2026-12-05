@@ -1,7 +1,9 @@
-import type { LoginInput, SelfProfile } from '@/types/api'
+import { authEventSchema, browserBroadcast, browserLock, type AuthBroadcast, type AuthEvent, type AuthLock } from './auth-sync'
 import { ApiError, asApiError } from './errors'
 import { serverErrorMessage } from './messages'
-import { authBundleSchema, encryptionSchema, parseData, rotationSchema, type AuthBundle } from './schema'
+import { authBundleSchema, encryptionSchema, rotationSchema, type AuthBundle, type LoginInput } from './schemas/auth'
+import { parseData } from './schemas/common'
+import type { SelfProfile } from './schemas/user'
 import { encryptedPasswordFields } from './password'
 import { queryString } from './shared'
 
@@ -60,10 +62,25 @@ export class ApiClient {
   private bundleGeneration = -1
   private readonly fetcher: FetchLike
   private readonly timeoutMs: number
+  private readonly broadcast: AuthBroadcast | null
+  private readonly lock: AuthLock | null
 
-  constructor(options: { fetcher?: FetchLike; timeoutMs?: number } = {}) {
+  constructor(options: {
+    fetcher?: FetchLike
+    timeoutMs?: number
+    /** Other tabs of this origin; `null` disables cross-tab sync. */
+    broadcast?: AuthBroadcast | null
+    /** Cross-tab mutex for cookie-mutating calls; `null` keeps only the in-tab queue. */
+    lock?: AuthLock | null
+  } = {}) {
     this.fetcher = options.fetcher ?? ((input, init) => fetch(input, init))
     this.timeoutMs = options.timeoutMs ?? 20_000
+    this.broadcast = options.broadcast === undefined ? browserBroadcast() : options.broadcast
+    this.lock = options.lock === undefined ? browserLock() : options.lock
+    this.broadcast?.listen((data) => {
+      const event = authEventSchema.safeParse(data)
+      if (event.success) this.receive(event.data)
+    })
   }
 
   getSnapshot = (): AuthState => this.snapshot
@@ -101,9 +118,14 @@ export class ApiClient {
     this.publish({ status: 'anonymous', user: null, error })
   }
 
-  /** All Cookie-mutating auth calls are ordered within this tab. */
+  /**
+   * All Cookie-mutating auth calls are ordered within this tab (the queue)
+   * and across tabs (the Web Lock), so no two refreshes ever race on the
+   * shared cookie, even if the server rotates it on every use.
+   */
   private serializeAuth<T>(operation: () => Promise<T>): Promise<T> {
-    const result = this.authQueue.then(operation, operation)
+    const locked = () => (this.lock ? this.lock.run(operation) : operation())
+    const result = this.authQueue.then(locked, locked)
     this.authQueue = result.then(() => undefined, () => undefined)
     return result
   }
@@ -209,8 +231,14 @@ export class ApiClient {
         const normalized = asApiError(error)
         if (generation === this.generation) {
           if (normalized.status === 401) {
+            const signedIn = this.bundle !== null
             this.restored = true
             this.forget(normalized)
+            // Only a tab that just lost its session tells the others; a tab
+            // that was already signed out (startup, resync) stays quiet.
+            if (signedIn && normalized.code !== 'AUTH_CHANGED') {
+              this.broadcast?.post({ type: 'signed-out', reason: 'expired' })
+            }
           } else if (!this.bundle) {
             // A network/server failure is not proof that the refresh cookie is invalid.
             this.publish({ status: 'error', user: null, error: normalized })
@@ -265,6 +293,7 @@ export class ApiClient {
         throw new ApiError('服务器没有签发 Access JWT，可能要求额外验证。当前页面尚不支持该验证流程。', 200, 'AUTH_CHALLENGE_REQUIRED')
       }
       this.accept(parseData(authBundleSchema, data, '登录'))
+      this.announceSession()
       return { kind: 'done' }
     }).finally(() => { this.loginFlight = null })
     return this.loginFlight
@@ -282,6 +311,7 @@ export class ApiClient {
       })
       if (generation !== this.generation) throw new ApiError('会话已变更，请重试登录。', 401, 'AUTH_CHANGED')
       this.accept(parseData(authBundleSchema, data, '登录'))
+      this.announceSession()
       return { kind: 'done' }
     }).finally(() => { this.loginFlight = null })
     return this.loginFlight
@@ -309,6 +339,9 @@ export class ApiClient {
       } finally {
         this.restored = true
         this.forget()
+        // Even when the server did not confirm, the user asked to sign out:
+        // no tab of this browser keeps showing the account.
+        this.broadcast?.post({ type: 'signed-out', reason: 'logout' })
       }
     }).finally(() => { this.logoutFlight = null })
     return this.logoutFlight
@@ -325,9 +358,60 @@ export class ApiClient {
     const parsed = rotationSchema.safeParse(data)
     if (!current || !parsed.success || parsed.data.session.sid !== current.session.sid) {
       await this.refresh()
+    } else {
+      this.accept({ ...parsed.data, user: { ...current.user, ...userPatch } })
+    }
+    // The other tabs share this session; their access tokens are now stale.
+    this.announceSession()
+  }
+
+  private announceSession(): void {
+    if (this.bundle) {
+      this.broadcast?.post({ type: 'session', userId: this.bundle.user.id, sid: this.bundle.session.sid })
+    }
+  }
+
+  /** Another tab changed the shared session. This tab's own login/logout in progress wins. */
+  private receive(event: AuthEvent): void {
+    if (this.loginFlight || this.logoutFlight) return
+    if (event.type === 'signed-out') {
+      if (event.reason === 'logout') {
+        // Revoked on purpose: drop the in-memory session at once, no request.
+        ++this.generation
+        this.restored = true
+        if (this.bundle || this.snapshot.status !== 'anonymous') this.forget()
+      } else if (this.bundle) {
+        // A refused refresh in another tab is checked here, not trusted
+        // blindly: the refresh decides whether this tab is still signed in.
+        this.resync()
+      }
       return
     }
-    this.accept({ ...parsed.data, user: { ...current.user, ...userPatch } })
+    const current = this.bundle
+    if (current && current.user.id === event.userId && current.session.sid === event.sid) {
+      // Same session, new credentials (password or 2FA change): the access
+      // token in memory is no longer valid, so refresh before the next call.
+      this.bundle = { ...current, access_expires_at: 0 }
+      return
+    }
+    // Signed in elsewhere (or as someone else): adopt the cookie's session.
+    this.resync()
+  }
+
+  /**
+   * Drops the in-memory session and re-reads it from the shared cookie. A
+   * refresh already in flight belongs to the old state, so start after it.
+   */
+  private resync(): void {
+    ++this.generation
+    if (this.bundle || this.snapshot.user) this.identityRevision++
+    this.bundle = null
+    this.restored = false
+    this.publish({ status: 'loading', user: null, error: null })
+    const run = () => {
+      void this.refresh().catch(() => undefined)
+    }
+    void (this.refreshFlight ?? Promise.resolve()).then(run, run)
   }
 
   async request(path: string, options: RequestOptions = {}): Promise<unknown> {

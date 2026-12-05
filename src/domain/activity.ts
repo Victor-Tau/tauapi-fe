@@ -1,4 +1,4 @@
-import { localDateKey } from './usage'
+import { localDateKey } from '@/utils/date'
 
 /** Columns of the heatmap: the current week plus the 52 before it. */
 export const ACTIVITY_WEEKS = 53

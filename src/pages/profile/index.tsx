@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { useQuery } from "@tanstack/react-query"
 
 import { PageHeading } from "@/components/page-heading"
 import { RefreshButton } from "@/components/refresh-button"
@@ -7,14 +8,12 @@ import { PebbleAvatar } from "@/components/pebble-avatar"
 import { ErrorAlert } from "@/components/error-alert"
 import { Card, CardContent, CardDescription } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
-import {
-  useDailyTokens,
-  useSelf,
-  useSiteStatus,
-  useVipConfig,
-} from "@/hooks/use-queries"
-import { activityStart, activityStats } from "@/utils/activity"
-import { accountTier, frameBadge } from "@/utils/vip"
+import { activityStart, activityStats } from "@/domain/activity"
+import { accountTier, frameBadge } from "@/domain/vip"
+import { siteQueries } from "@/queries/site"
+import { usageQueries } from "@/queries/usage"
+import { userQueries } from "@/queries/user"
+import { useVipConfig } from "@/hooks/use-vip-config"
 
 import { AccountInfoCard, BindingsCard } from "./account-cards"
 import { ActivityHeatmap } from "./activity-heatmap"
@@ -23,19 +22,18 @@ import { DisplayNameEditor } from "./display-name-editor"
 import { PebbleEditor } from "./pebble-editor"
 
 export default function ProfilePage() {
-  const self = useSelf()
-  const site = useSiteStatus()
+  const self = useQuery(userQueries.self())
+  const site = useQuery(siteQueries.status())
   const { tiers } = useVipConfig()
   const user = self.data
   const config = site.data
   // Fixed for the visit: the heatmap starts on the Monday 52 weeks back.
   const [start] = useState(() => Math.floor(activityStart().getTime() / 1000))
   // The server's range limit sets the request windows, so wait for it.
-  const daily = useDailyTokens(
-    start,
-    config?.log_max_range_days,
-    site.isSuccess
-  )
+  const daily = useQuery({
+    ...usageQueries.dailyTokens(start, config?.log_max_range_days),
+    enabled: site.isSuccess,
+  })
   const stats = daily.data ? activityStats(daily.data) : undefined
   const fetching = self.isFetching || daily.isFetching
   const tier = accountTier(user, tiers)

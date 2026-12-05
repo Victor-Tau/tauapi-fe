@@ -1,4 +1,4 @@
-import type { UsageLog } from '@/types/api'
+import type { UsageLog } from '@/api/schemas/usage'
 import { parseBillingExpr, tierConditionText, type PriceTier } from './pricing'
 
 /**

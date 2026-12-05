@@ -10,7 +10,7 @@ import { useQueryClient, type UseQueryResult } from "@tanstack/react-query"
 import { toast } from "sonner"
 
 import { ApiError, errorMessage } from "@/api/errors"
-import { revokeLoginSession } from "@/api/user"
+import { revokeLoginSession } from "@/api/security"
 import { ErrorAlert } from "@/components/error-alert"
 import {
   AlertDialog,
@@ -41,9 +41,9 @@ import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import { useAuth } from "@/hooks/use-auth"
-import { queryKeys } from "@/lib/query"
-import type { LoginSession } from "@/types/api"
+import type { LoginSession } from "@/api/schemas/security"
 import { formatUnixSeconds } from "@/utils/format"
+import { securityQueries } from "@/queries/security"
 
 const LOGIN_METHODS: Record<string, string> = {
   password: "密码",
@@ -140,7 +140,9 @@ export function SessionsCard({
         }
       }
       setOpen(false)
-      void queryClient.invalidateQueries({ queryKey: queryKeys.sessions })
+      void queryClient.invalidateQueries({
+        queryKey: securityQueries.sessions().queryKey,
+      })
     } catch (error) {
       toast.error(errorMessage(error))
     } finally {

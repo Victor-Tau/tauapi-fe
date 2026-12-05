@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { useQuery, type UseQueryResult } from "@tanstack/react-query"
 import { useSearchParams } from "react-router"
 import { KeyRoundIcon, MailIcon, ShieldCheckIcon } from "lucide-react"
 
@@ -7,8 +8,9 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
-import { useTwoFAStatus } from "@/hooks/use-queries"
-import type { SelfProfile } from "@/types/api"
+import type { TwoFAStatus } from "@/api/schemas/security"
+import type { SelfProfile } from "@/api/schemas/user"
+import { securityQueries } from "@/queries/security"
 
 import { ChangePasswordDialog } from "./change-password-dialog"
 import { EmailBindingDialog } from "./email-binding-dialog"
@@ -59,7 +61,7 @@ export function LoginAuthCard({
     searchParams.get("bind") === "email" ? "email" : null
   )
   const [twoFAAction, setTwoFAAction] = useState<TwoFAAction | null>(null)
-  const twoFA = useTwoFAStatus()
+  const twoFA = useQuery(securityQueries.twoFA())
   const email = user?.email?.trim() || undefined
   // OAuth-only accounts set a first password through another flow.
   const noPassword = user?.has_password === false
@@ -152,7 +154,7 @@ function TwoFARow({
   status,
   onAction,
 }: {
-  status: ReturnType<typeof useTwoFAStatus>
+  status: UseQueryResult<TwoFAStatus>
   onAction: (action: TwoFAAction) => void
 }) {
   const data = status.data

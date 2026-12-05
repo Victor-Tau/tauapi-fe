@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react"
 import { GiftIcon, ReceiptTextIcon, UsersIcon } from "lucide-react"
-import { useQueryClient } from "@tanstack/react-query"
+import {
+  useQuery,
+  useQueryClient,
+  type UseQueryResult,
+} from "@tanstack/react-query"
 
 import { ApiError } from "@/api/errors"
-import {
-  isAwaitingCredit,
-  isCancelled,
-  type ReferralRebate,
-} from "@/api/referral"
+import type { RebateList } from "@/api/referral"
+import type { PageData } from "@/api/schemas/common"
+import type { ReferralInvitee, ReferralRebate } from "@/api/schemas/referral"
 import { CopyButton } from "@/components/copy-button"
 import { DataPagination, pageCountOf } from "@/components/data-pagination"
 import { ErrorAlert } from "@/components/error-alert"
@@ -42,19 +44,14 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import {
-  useAffCode,
-  useInvitees,
-  useAllRebates,
-  useReferralPermissions,
-  useSelf,
-  useSiteStatus,
-} from "@/hooks/use-queries"
 import { useSettledKey } from "@/hooks/use-settled-key"
-import { queryKeys } from "@/lib/query"
 import { cn } from "@/lib/utils"
-import type { SiteStatus } from "@/types/api"
+import { isAwaitingCredit, isCancelled } from "@/domain/referral"
+import type { SiteStatus } from "@/api/schemas/site"
 import { formatNumber, formatQuota, formatUnixSeconds } from "@/utils/format"
+import { referralQueries } from "@/queries/referral"
+import { siteQueries } from "@/queries/site"
+import { userQueries } from "@/queries/user"
 
 const PAGE_SIZE = 10
 
@@ -104,29 +101,37 @@ function useForbiddenRefresh(error: unknown) {
   useEffect(() => {
     if (forbidden)
       void queryClient.invalidateQueries({
-        queryKey: queryKeys.referralPermissions,
+        queryKey: referralQueries.permissions().queryKey,
       })
   }, [forbidden, queryClient])
 }
 
 export default function ReferralPage() {
   const queryClient = useQueryClient()
-  const permissions = useReferralPermissions()
-  const self = useSelf()
-  const site = useSiteStatus()
+  const permissions = useQuery(referralQueries.permissions())
+  const self = useQuery(userQueries.self())
+  const site = useQuery(siteQueries.status())
   const [inviteePage, setInviteePage] = useState(1)
 
   const invitation = permissions.data?.invitation_enabled === true
   const rebate = permissions.data?.rebate_enabled === true
-  const invitees = useInvitees(inviteePage, PAGE_SIZE, invitation)
+  const invitees = useQuery(
+    { ...referralQueries.invitees(inviteePage, PAGE_SIZE), enabled: invitation }
+  )
   // One list holds both fixed rewards (invitation) and rebates (rebate).
-  const rebates = useAllRebates(invitation || rebate)
+  const rebates = useQuery({
+    ...referralQueries.rebates(),
+    enabled: invitation || rebate,
+  })
   useForbiddenRefresh(invitees.error)
   useForbiddenRefresh(rebates.error)
 
   // Prefer the code already on the profile; generate one only when missing.
   const ownCode = self.data?.aff_code?.trim()
-  const affCode = useAffCode(invitation && self.isSuccess && !ownCode)
+  const affCode = useQuery({
+    ...referralQueries.affCode(),
+    enabled: invitation && self.isSuccess && !ownCode,
+  })
   const code = ownCode || affCode.data
   const link = code
     ? (() => {
@@ -144,7 +149,7 @@ export default function ReferralPage() {
 
   function refresh() {
     void self.refetch()
-    void queryClient.invalidateQueries({ queryKey: queryKeys.referralAll })
+    void queryClient.invalidateQueries({ queryKey: referralQueries.all() })
   }
 
   const header = (
@@ -487,7 +492,7 @@ function InviteesTable({
   page,
   onPageChange,
 }: {
-  query: ReturnType<typeof useInvitees>
+  query: UseQueryResult<PageData<ReferralInvitee>>
   page: number
   onPageChange: (page: number) => void
 }) {
@@ -552,7 +557,7 @@ function RecordsCard({
 }: {
   invitation: boolean
   rebate: boolean
-  rebates: ReturnType<typeof useAllRebates>
+  rebates: UseQueryResult<RebateList>
   config: SiteStatus | undefined
 }) {
   const sources = [

@@ -1,22 +1,13 @@
 import { apiClient } from './request'
-import { z } from 'zod'
-import { logSchema, pageSchema, parseData, quotaDataSchema, statSchema } from './schema'
+import { listSchema, pageSchema, parseData } from './schemas/common'
+import { logSchema, quotaDataSchema, statSchema, type UsageLog, type UsageLogFilters } from './schemas/usage'
 import { queryString, validateFilters } from './shared'
-import type { DateRange, UsageLog, UsageLogFilters } from '@/types/api'
-import { tokenBreakdown } from '@/utils/log-other'
-import { localDateKey } from '@/utils/usage'
+import { tokenBreakdown } from '@/domain/log-other'
+import { localDateKey, type DateRange } from '@/utils/date'
 
 export async function listOwnLogs(filters: UsageLogFilters = {}, signal?: AbortSignal) {
   const params = validateFilters({ type: 2, ...filters })
   return parseData(pageSchema(logSchema), await apiClient.request(`/api/log/self${queryString({ ...params, p: params.p ?? 1 })}`, { signal }), '用量记录')
-}
-
-/**
- * Balance-moving records of every type (type 0 = no filter). Without a start
- * the server returns its maximum log range (`log_max_range_days`) up to now.
- */
-export async function listBalanceLogs(filters: { p: number; page_size: number; type: number }, signal?: AbortSignal) {
-  return listOwnLogs({ ...filters }, signal)
 }
 
 export async function getOwnUsageStat(filters: UsageLogFilters = {}, signal?: AbortSignal) {
@@ -146,7 +137,7 @@ export async function getOwnDailyTokens(startTimestamp: number, maxRangeDays: nu
   for (let start = startTimestamp; start <= now; start += span) {
     windows.push({ start, end: Math.min(start + span - 1, now) })
   }
-  const schema = z.array(quotaDataSchema).nullable().transform((rows) => rows ?? [])
+  const schema = listSchema(quotaDataSchema)
   const days = new Map<string, number>()
   for (let first = 0; first < windows.length; first += DAILY_CONCURRENCY) {
     const batch = windows.slice(first, first + DAILY_CONCURRENCY)

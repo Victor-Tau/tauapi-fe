@@ -1,10 +1,11 @@
 import { useCallback, useRef, useState } from "react"
+import { useQuery } from "@tanstack/react-query"
 
 import { ApiError } from "@/api/errors"
-import { useSiteStatus } from "@/hooks/use-queries"
+import { siteQueries } from "@/queries/site"
 
 export function useAuthTurnstile() {
-  const site = useSiteStatus({ refetchOnMount: "always" })
+  const site = useQuery({ ...siteQueries.status(), refetchOnMount: "always" })
   const enabled = site.data?.turnstile_check === true
   const siteKey = enabled ? site.data?.turnstile_site_key : undefined
   const token = useRef<{ siteKey: string; value: string } | null>(null)

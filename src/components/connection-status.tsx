@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react"
+import { useQuery } from "@tanstack/react-query"
 
 import { useVersions } from "@/components/app-brand"
-import { useSiteStatus } from "@/hooks/use-queries"
 import { cn } from "@/lib/utils"
 import { isKeyboardFocus } from "@/components/app-shell/input-modality"
+import { siteQueries } from "@/queries/site"
 
 export type ConnectionState = "loading" | "online" | "offline"
 
@@ -56,7 +57,7 @@ const CLOSE_DELAY = 65
  * diagonally. Reflects the last `/api/status` request, not a live heartbeat.
  */
 export function ConnectionIndicator() {
-  const site = useSiteStatus()
+  const site = useQuery(siteQueries.status())
   const versions = useVersions()
   const state: ConnectionState = site.isSuccess
     ? "online"

@@ -1,7 +1,7 @@
-import type { TopUpInfo } from "@/api/user"
+import type { TopUpInfo } from "@/api/schemas/wallet"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
-import type { SiteStatus } from "@/types/api"
+import type { SiteStatus } from "@/api/schemas/site"
 
 import { RedeemSection } from "./redeem-section"
 import { StripeTopUpSection } from "./stripe-top-up-section"

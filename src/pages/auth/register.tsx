@@ -30,7 +30,7 @@ import {
 } from "@/components/ui/input-group"
 import { Spinner } from "@/components/ui/spinner"
 import { useAuthTurnstile } from "@/hooks/use-auth-turnstile"
-import { PASSWORD_RULES, passwordMeetsPolicy } from "@/lib/password-policy"
+import { PASSWORD_RULES, passwordMeetsPolicy } from "@/domain/password-policy"
 import { cn } from "@/lib/utils"
 import { CodeInput } from "./code-input"
 import { PasswordInput } from "./password-input"

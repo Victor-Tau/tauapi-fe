@@ -1,16 +1,18 @@
 import { InfoCard } from "@/components/info-card"
+import { useQuery } from "@tanstack/react-query"
 import { PageHeading } from "@/components/page-heading"
 import { RefreshButton } from "@/components/refresh-button"
 import { Skeleton } from "@/components/ui/skeleton"
-import { useLoginSessions, useSelf } from "@/hooks/use-queries"
-import { roleText, statusText } from "@/utils/account"
+import { roleText, statusText } from "@/domain/account"
+import { securityQueries } from "@/queries/security"
+import { userQueries } from "@/queries/user"
 
 import { LoginAuthCard } from "./login-auth-card"
 import { SessionsCard } from "./sessions-card"
 
 export default function SecurityPage() {
-  const self = useSelf()
-  const sessions = useLoginSessions()
+  const self = useQuery(userQueries.self())
+  const sessions = useQuery(securityQueries.sessions())
   const user = self.data
   const fetching = self.isFetching || sessions.isFetching
 

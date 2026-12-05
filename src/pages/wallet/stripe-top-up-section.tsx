@@ -2,16 +2,14 @@ import { useEffect, useRef, useState } from "react"
 import {
   focusManager,
   useMutation,
+  useQuery,
   useQueryClient,
 } from "@tanstack/react-query"
 import { ExternalLinkIcon, LockIcon } from "lucide-react"
 
 import { errorMessage } from "@/api/errors"
-import {
-  createStripeCheckout,
-  getStripeQuote,
-  type TopUpInfo,
-} from "@/api/user"
+import type { TopUpInfo } from "@/api/schemas/wallet"
+import { createStripeCheckout, getStripeQuote } from "@/api/wallet"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -22,15 +20,16 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Field, FieldDescription, FieldError } from "@/components/ui/field"
-import { useSelf, useVipConfig } from "@/hooks/use-queries"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { queryKeys } from "@/lib/query"
-import type { SiteStatus } from "@/types/api"
+import type { SiteStatus } from "@/api/schemas/site"
 import { formatQuota } from "@/utils/format"
-import { accountTier, rebateText, tierLabel, type VipTier } from "@/utils/vip"
+import { accountTier, rebateText, tierLabel, type VipTier } from "@/domain/vip"
+import { userQueries } from "@/queries/user"
+import { walletQueries } from "@/queries/wallet"
+import { useVipConfig } from "@/hooks/use-vip-config"
 
 const MIN_TOP_UP_AMOUNT = 10
 const MAX_TOP_UP_AMOUNT = 10_000
@@ -127,7 +126,7 @@ export function StripeTopUpSection({
 }) {
   const queryClient = useQueryClient()
   const { tiers } = useVipConfig()
-  const tier = accountTier(useSelf().data, tiers)
+  const tier = accountTier(useQuery(userQueries.self()).data, tiers)
   const discounted = tier !== undefined && tier.ratio < 1
   const customRef = useRef<HTMLInputElement>(null)
   // Null until the user picks: the first option is selected up front.
@@ -140,7 +139,9 @@ export function StripeTopUpSection({
   const checkout = useMutation({
     mutationFn: createStripeCheckout,
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.topUpOrders })
+      void queryClient.invalidateQueries({
+        queryKey: walletQueries.orders().queryKey,
+      })
     },
   })
   const checkoutLink = checkout.data
@@ -149,10 +150,18 @@ export function StripeTopUpSection({
     if (!paying) return
     return focusManager.subscribe((focused) => {
       if (!focused) return
-      void queryClient.invalidateQueries({ queryKey: queryKeys.topUpOrders })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.self })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.growthAll })
-      void queryClient.invalidateQueries({ queryKey: ["balance-logs"] })
+      void queryClient.invalidateQueries({
+        queryKey: walletQueries.orders().queryKey,
+      })
+      void queryClient.invalidateQueries({
+        queryKey: userQueries.self().queryKey,
+      })
+      void queryClient.invalidateQueries({
+        queryKey: walletQueries.growthAll(),
+      })
+      void queryClient.invalidateQueries({
+        queryKey: walletQueries.balanceLogsAll(),
+      })
     })
   }, [paying, queryClient])
 

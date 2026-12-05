@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { useQuery } from "@tanstack/react-query"
 import { Outlet, useLocation } from "react-router"
 
 import { AppSidebar } from "@/components/app-sidebar"
@@ -7,14 +8,14 @@ import { ErrorAlert } from "@/components/error-alert"
 import { RouteSkeleton } from "@/components/route-skeleton"
 import { SiteHeader } from "@/components/site-header"
 import { SidebarProvider } from "@/components/ui/sidebar"
-import { useSelf } from "@/hooks/use-queries"
 import { useTargetPath } from "@/lib/route-target"
+import { userQueries } from "@/queries/user"
 
 /** Matches the skeleton's fade-out in styles/motion.css (.route-skeleton). */
 const SKELETON_FADE_MS = 220
 
 export function AppLayout() {
-  const self = useSelf()
+  const self = useQuery(userQueries.self())
   // The target path updates synchronously on click; the committed location
   // follows once the page is ready. In between, the content area shows the
   // target page's skeleton instead of freezing on the previous page.

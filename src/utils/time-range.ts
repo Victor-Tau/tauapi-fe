@@ -1,6 +1,4 @@
-import type { DateRange } from '@/types/api'
-import { getDateRange } from './format'
-import { localDateBounds, localDateKey } from './usage'
+import { getDateRange, localDateBounds, localDateKey, type DateRange } from './date'
 
 export type TimePreset = 'today' | 'yesterday' | '24h' | '7d' | '14d' | '30d' | 'month' | 'lastMonth'
 
@@ -60,7 +58,36 @@ export function resolvePreset(preset: TimePreset, now = new Date()): DateRange {
 
 /** Bounds of a range, or null when custom dates are invalid. */
 export function resolveRange(range: TimeRange, now = new Date()): DateRange | null {
-  return range.kind === 'preset' ? resolvePreset(range.preset, now) : localDateBounds(range.start, range.end)
+  return range.kind === 'preset' ? resolvePreset(range.preset, now) : localDateBounds(range.start, range.end, now)
+}
+
+/**
+ * "Now" pinned to the last second of the current minute. Ranges that end at
+ * "now" resolve to the same bounds (and so the same query key) for a whole
+ * minute: a route prefetch on hover and the page that mounts right after hit
+ * the same cache entry. It never crosses into the next minute, hour or day,
+ * so no empty future bucket appears, and nothing that already happened is
+ * left out.
+ */
+export function minuteAnchor(now = Date.now()): Date {
+  return new Date(Math.floor(now / 60_000) * 60_000 + 59_000)
+}
+
+const PRESET_KEYS = new Set<string>(TIME_PRESETS.map((item) => item.key))
+const CUSTOM_PARAM = /^(\d{4}-\d{2}-\d{2})~(\d{4}-\d{2}-\d{2})$/
+
+/** URL form of a range: the preset key ("7d") or "YYYY-MM-DD~YYYY-MM-DD". */
+export function timeRangeToParam(range: TimeRange): string {
+  return range.kind === 'preset' ? range.preset : `${range.start}~${range.end}`
+}
+
+/** Inverse of `timeRangeToParam`; null for anything malformed. */
+export function timeRangeFromParam(value: string | null | undefined): TimeRange | null {
+  if (!value) return null
+  if (PRESET_KEYS.has(value)) return { kind: 'preset', preset: value as TimePreset }
+  const custom = CUSTOM_PARAM.exec(value)
+  if (!custom || !localDateBounds(custom[1]!, custom[2]!)) return null
+  return { kind: 'custom', start: custom[1]!, end: custom[2]! }
 }
 
 /**

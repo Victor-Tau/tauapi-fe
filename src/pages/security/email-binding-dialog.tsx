@@ -10,8 +10,8 @@ import {
   resendEmailBinding,
   securityErrorMessage,
   startEmailBinding,
-  type EmailBinding,
 } from "@/api/security"
+import type { EmailBinding } from "@/api/schemas/security"
 import { ErrorAlert } from "@/components/error-alert"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -33,7 +33,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
-import { queryKeys } from "@/lib/query"
+import { userQueries } from "@/queries/user"
 
 import { useVerificationMode } from "./use-verification-mode"
 
@@ -297,7 +297,9 @@ function CodeStep({
         newCode,
         oldCode: needsOld ? oldCode : undefined,
       })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.self })
+      void queryClient.invalidateQueries({
+        queryKey: userQueries.self().queryKey,
+      })
       toast.success(`邮箱已绑定为 ${binding.email}`)
       onDone()
     } catch (caught) {

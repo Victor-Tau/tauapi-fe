@@ -25,10 +25,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Spinner } from "@/components/ui/spinner"
-import { queryKeys } from "@/lib/query"
 import { cn } from "@/lib/utils"
-import type { PebbleConfig, SelfProfile } from "@/types/api"
-import { frameBadge } from "@/utils/vip"
+import type { PebbleConfig, SelfProfile } from "@/api/schemas/user"
+import { frameBadge } from "@/domain/vip"
+import { userQueries } from "@/queries/user"
 
 /** Wraps the profile avatar in a button that opens the Pebble editor. */
 export function PebbleEditor({
@@ -145,7 +145,9 @@ function EditorForm({
     setPending(value ? "save" : "reset")
     try {
       await updatePebble(value)
-      await queryClient.invalidateQueries({ queryKey: queryKeys.self })
+      await queryClient.invalidateQueries({
+        queryKey: userQueries.self().queryKey,
+      })
       toast.success(value ? "头像已保存" : "已恢复默认头像")
       onDone()
     } catch (caught) {

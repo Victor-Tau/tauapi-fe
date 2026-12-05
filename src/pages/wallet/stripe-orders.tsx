@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import { ReceiptTextIcon } from "lucide-react"
 
-import { getRecentTopUpOrders } from "@/api/user"
 import { ErrorAlert } from "@/components/error-alert"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -20,9 +19,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { queryKeys } from "@/lib/query"
-import type { SiteStatus } from "@/types/api"
+import type { SiteStatus } from "@/api/schemas/site"
 import { formatQuota, formatUnixSeconds } from "@/utils/format"
+import { walletQueries } from "@/queries/wallet"
 
 const ORDER_STATUS: Record<
   string,
@@ -36,10 +35,7 @@ const ORDER_STATUS: Record<
 
 /** The Stripe orders among the latest top-up orders, with their status. */
 export function StripeOrders({ config }: { config: SiteStatus | undefined }) {
-  const orders = useQuery({
-    queryKey: queryKeys.topUpOrders,
-    queryFn: ({ signal }) => getRecentTopUpOrders(signal),
-  })
+  const orders = useQuery(walletQueries.orders())
   const rows =
     orders.data?.filter(
       (order) => (order.payment_provider || order.payment_method) === "stripe"

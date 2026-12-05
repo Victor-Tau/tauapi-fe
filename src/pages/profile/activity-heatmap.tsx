@@ -22,7 +22,7 @@ import {
   buildActivityGrid,
   type ActivityDay,
   type ActivityMode,
-} from "@/utils/activity"
+} from "@/domain/activity"
 import { formatTokens } from "@/utils/format"
 
 const MODES: { value: ActivityMode; label: string }[] = [

@@ -10,9 +10,10 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet"
-import type { SiteStatus, UsageLog } from "@/types/api"
+import type { SiteStatus } from "@/api/schemas/site"
+import type { UsageLog } from "@/api/schemas/usage"
 import { formatMs, formatNumber, formatSeconds } from "@/utils/format"
-import { firstTokenMs, outputTokensPerSecond } from "@/utils/log-other"
+import { firstTokenMs, outputTokensPerSecond } from "@/domain/log-other"
 
 import {
   billingRows,

@@ -9,7 +9,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Spinner } from "@/components/ui/spinner"
-import type { ModelApiToken } from "@/types/api"
+import type { ModelApiToken } from "@/api/schemas/keys"
 
 export function DeleteKeyDialog({
   token,

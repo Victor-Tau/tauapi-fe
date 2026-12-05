@@ -1,4 +1,5 @@
 import { createContext, useContext, useMemo, useState } from "react"
+import { useQuery } from "@tanstack/react-query"
 import { ChevronRightIcon, SearchIcon, SearchXIcon } from "lucide-react"
 import { useSearchParams } from "react-router"
 
@@ -36,22 +37,15 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { Skeleton } from "@/components/ui/skeleton"
-import {
-  usePerfSummary,
-  usePricing,
-  useSelf,
-  useSiteStatus,
-  useUserModels,
-} from "@/hooks/use-queries"
 import { cn } from "@/lib/utils"
 import type {
   ModelPerfSummary,
   PricingCatalog,
   PricingModel,
   PricingVendor,
-  SiteStatus,
-} from "@/types/api"
-import { accountSpecial } from "@/utils/vip"
+} from "@/api/schemas/pricing"
+import type { SiteStatus } from "@/api/schemas/site"
+import { accountSpecial } from "@/domain/vip"
 import { formatNumber, formatTokens } from "@/utils/format"
 import {
   displayGroupRatio,
@@ -64,7 +58,10 @@ import {
   type GroupRatioParts,
   type ModelPricing,
   type PriceVar,
-} from "@/utils/pricing"
+} from "@/domain/pricing"
+import { pricingQueries } from "@/queries/pricing"
+import { siteQueries } from "@/queries/site"
+import { userQueries } from "@/queries/user"
 
 const STATUS_HOURS = 24
 /** Price lines shown on a card; every other variable is in the detail sheet. */
@@ -166,11 +163,11 @@ interface GroupEntry {
 }
 
 export default function ModelsPage() {
-  const site = useSiteStatus()
-  const self = useSelf()
-  const pricing = usePricing()
-  const perf = usePerfSummary(STATUS_HOURS)
-  const userModels = useUserModels()
+  const site = useQuery(siteQueries.status())
+  const self = useQuery(userQueries.self())
+  const pricing = useQuery(pricingQueries.catalog())
+  const perf = useQuery(pricingQueries.perf(STATUS_HOURS))
+  const userModels = useQuery(userQueries.models())
   const [searchParams, setSearchParams] = useSearchParams()
 
   const [search, setSearch] = useState("")

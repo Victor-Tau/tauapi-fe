@@ -18,6 +18,7 @@ import {
 import { useRailState } from "@/components/app-shell/use-rail-state"
 import { NavUser } from "@/components/nav-user"
 import { Sidebar, useSidebar } from "@/components/ui/sidebar"
+import { useRoutePrefetch } from "@/hooks/use-route-prefetch"
 import { useTargetPath } from "@/lib/route-target"
 
 export const NAV_ITEMS = [
@@ -100,6 +101,8 @@ function RailBody({ onNavigate }: { onNavigate: () => void }) {
   // same frame while the page itself may still be loading.
   const pathname = useTargetPath()
   const activeIndex = NAV_ITEMS.findIndex((item) => item.url === pathname)
+  // Each page's first data is fetched on intent, so it opens without skeletons.
+  const prefetchProps = useRoutePrefetch()
 
   // Replay the "just selected" confirmation only when the route changes
   // (state adjusted during render, not in an effect).
@@ -139,6 +142,7 @@ function RailBody({ onNavigate }: { onNavigate: () => void }) {
               <li key={item.url}>
                 <Link
                   to={item.url}
+                  {...prefetchProps(item.url)}
                   onClick={onNavigate}
                   className="rail-item"
                   aria-current={index === activeIndex ? "page" : undefined}

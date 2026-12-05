@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useQuery } from "@tanstack/react-query"
 import { ReceiptTextIcon } from "lucide-react"
 
 import { DataPagination, pageCountOf } from "@/components/data-pagination"
@@ -29,24 +29,34 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { useBalanceLogs } from "@/hooks/use-queries"
+import { searchField, useSearchState } from "@/hooks/use-search-state"
 import { useSettledKey } from "@/hooks/use-settled-key"
 import { cn } from "@/lib/utils"
-import type { SiteStatus } from "@/types/api"
+import type { SiteStatus } from "@/api/schemas/site"
 import {
   BALANCE_TYPES,
   balanceEntry,
   balanceTypeLabel,
   isNonBalanceLog,
-} from "@/utils/balance"
+} from "@/domain/balance"
 import { formatNumber, formatUnixSeconds } from "@/utils/format"
-import { formatQuotaPrecise } from "@/utils/wallet"
+import { formatQuotaPrecise } from "@/domain/wallet"
+import { BALANCE_PAGE_SIZE, walletQueries } from "@/queries/wallet"
 
 import { StripeOrders } from "./stripe-orders"
 
-const PAGE_SIZE = 10
 /** Filter value that swaps the balance log for the Stripe orders. */
 const STRIPE_VIEW = "stripe"
+
+/** In the URL, so a refresh or Back keeps the chosen bill view and page. */
+const BALANCE_SEARCH = {
+  /** A log type from BALANCE_TYPES ("0" = all), or the Stripe orders. */
+  bill: searchField.oneOf(
+    [STRIPE_VIEW, ...BALANCE_TYPES.map((item) => String(item.value))],
+    "0"
+  ),
+  billPage: searchField.int(1),
+}
 
 function signed(change: number | null, config: SiteStatus | undefined) {
   if (change === null) return "—"
@@ -66,12 +76,15 @@ export function BalanceCard({
   config: SiteStatus | undefined
   stripe?: boolean
 }) {
-  const [type, setType] = useState(0)
-  const [stripeView, setStripeView] = useState(false)
+  const [search, setSearch] = useSearchState(BALANCE_SEARCH)
+  const stripeView = search.bill === STRIPE_VIEW
   // Falls back to the log if Stripe is switched off while it is shown.
   const showStripe = stripe && stripeView
-  const [page, setPage] = useState(1)
-  const logs = useBalanceLogs({ p: page, page_size: PAGE_SIZE, type })
+  const type = stripeView ? 0 : Number(search.bill)
+  const page = search.billPage
+  const logs = useQuery(
+    walletQueries.balanceLogs({ p: page, page_size: BALANCE_PAGE_SIZE, type })
+  )
   const rowsKey = useSettledKey(`${type}|${page}`, !logs.isPlaceholderData)
   const days = config?.log_max_range_days
   const total = logs.data?.total ?? 0
@@ -99,15 +112,8 @@ export function BalanceCard({
             spacing={0}
             value={[showStripe ? STRIPE_VIEW : String(type)]}
             onValueChange={(value) => {
-              if (value[0] === STRIPE_VIEW) {
-                setStripeView(true)
-                return
-              }
-              const next = Number(value[0])
-              if (value[0] !== undefined && Number.isInteger(next)) {
-                setStripeView(false)
-                setType(next)
-                setPage(1)
+              if (value[0] !== undefined) {
+                setSearch({ bill: value[0], billPage: 1 })
               }
             }}
             aria-label="账单类型"
@@ -203,8 +209,8 @@ export function BalanceCard({
             <DataPagination
               summary={`共 ${formatNumber(total)} 条`}
               page={page}
-              pageCount={pageCountOf(total, PAGE_SIZE)}
-              onPageChange={setPage}
+              pageCount={pageCountOf(total, BALANCE_PAGE_SIZE)}
+              onPageChange={(next) => setSearch({ billPage: next })}
               disabled={logs.isFetching}
             />
           </>

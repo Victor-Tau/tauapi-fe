@@ -29,9 +29,10 @@ import {
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
-import { queryKeys } from "@/lib/query"
-import { PASSWORD_RULES, passwordMeetsPolicy } from "@/lib/password-policy"
+import { PASSWORD_RULES, passwordMeetsPolicy } from "@/domain/password-policy"
 import { cn } from "@/lib/utils"
+import { securityQueries } from "@/queries/security"
+import { userQueries } from "@/queries/user"
 
 import { useVerificationMode } from "./use-verification-mode"
 
@@ -96,8 +97,12 @@ function ChangePasswordForm({ onDone }: { onDone: () => void }) {
         code: mode.method === "2fa" ? code : undefined,
       })
       const result = await changePassword({ current, next, proof })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.self })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.sessions })
+      void queryClient.invalidateQueries({
+        queryKey: userQueries.self().queryKey,
+      })
+      void queryClient.invalidateQueries({
+        queryKey: securityQueries.sessions().queryKey,
+      })
       toast.success("密码已更新，其他设备已退出登录")
       if (result.notificationWarning) {
         toast.warning("安全通知邮件发送失败，不影响本次修改。")

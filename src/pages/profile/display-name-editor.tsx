@@ -15,8 +15,8 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { Spinner } from "@/components/ui/spinner"
-import { queryKeys } from "@/lib/query"
-import type { SelfProfile } from "@/types/api"
+import type { SelfProfile } from "@/api/schemas/user"
+import { userQueries } from "@/queries/user"
 
 /** The display name with a pencil that opens a small editor below it. */
 export function DisplayNameEditor({ user }: { user: SelfProfile }) {
@@ -84,7 +84,9 @@ function DisplayNameForm({
     setError(null)
     try {
       await updateDisplayName(trimmed)
-      await queryClient.invalidateQueries({ queryKey: queryKeys.self })
+      await queryClient.invalidateQueries({
+        queryKey: userQueries.self().queryKey,
+      })
       toast.success("显示名称已更新")
       onDone()
     } catch (caught) {

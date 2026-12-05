@@ -33,7 +33,8 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import type { SiteStatus, UsageLog } from "@/types/api"
+import type { SiteStatus } from "@/api/schemas/site"
+import type { UsageLog } from "@/api/schemas/usage"
 import {
   formatMoney,
   formatMs,
@@ -54,7 +55,7 @@ import {
   tokenBreakdown,
   type CostBreakdown,
   type Tone,
-} from "@/utils/log-other"
+} from "@/domain/log-other"
 
 export interface CellContext {
   config: SiteStatus | undefined

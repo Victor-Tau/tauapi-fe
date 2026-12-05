@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
+import { useQuery } from "@tanstack/react-query"
+import { useLocation, useNavigate } from "react-router"
 import {
   ActivityIcon,
   ChartColumnIcon,
@@ -60,19 +62,20 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import {
-  LOGS_PAGE_SIZE,
-  useKeyNames,
-  useLogTotals,
-  useLogs,
-  useSiteStatus,
-  useUsageStat,
-  useUserModels,
-} from "@/hooks/use-queries"
+import { useSearchState } from "@/hooks/use-search-state"
 import { useSettledKey } from "@/hooks/use-settled-key"
-import type { UsageLog, UsageLogFilters } from "@/types/api"
+import type { UsageLog, UsageLogFilters } from "@/api/schemas/usage"
 import { formatNumber, formatQuota, formatTokens } from "@/utils/format"
-import { resolveRange, type TimeRange } from "@/utils/time-range"
+import {
+  minuteAnchor,
+  resolveRange,
+  timeRangeToParam,
+  type TimeRange,
+} from "@/utils/time-range"
+import { keyQueries } from "@/queries/keys"
+import { siteQueries } from "@/queries/site"
+import { usageQueries } from "@/queries/usage"
+import { userQueries } from "@/queries/user"
 
 import {
   ColumnSettings,
@@ -83,10 +86,14 @@ import {
   type CellContext,
 } from "./log-columns"
 import { LogDetailSheet } from "./log-detail-sheet"
+import {
+  DEFAULT_RANGE,
+  PAGE_SIZES,
+  USAGE_SEARCH,
+  usageFilters,
+} from "./search"
 
-const DEFAULT_PRESET = "7d"
-const DEFAULT_RANGE: TimeRange = { kind: "preset", preset: DEFAULT_PRESET }
-const PAGE_SIZES = [10, 20, 50, 100].map((size) => ({
+const PAGE_SIZE_ITEMS = PAGE_SIZES.map((size) => ({
   label: `${size} 条/页`,
   value: String(size),
 }))
@@ -107,43 +114,69 @@ const captionDate = new Intl.DateTimeFormat("zh-CN", {
   day: "numeric",
 })
 
-function useDebounced<T>(value: T, delay: number): T {
-  const [debounced, setDebounced] = useState(value)
-  useEffect(() => {
-    const id = window.setTimeout(() => setDebounced(value), delay)
-    return () => window.clearTimeout(id)
-  }, [value, delay])
-  return debounced
+/** History state of the entry this page pushes when a record's detail opens. */
+const DETAIL_STATE = { usageDetail: true }
+
+function isDetailState(state: unknown): boolean {
+  return typeof state === "object" && state !== null && "usageDetail" in state
 }
 
 export default function UsagePage() {
-  const site = useSiteStatus()
-  const models = useUserModels()
+  const site = useQuery(siteQueries.status())
+  const models = useQuery(userQueries.models())
   const config = site.data
+  const location = useLocation()
+  const navigate = useNavigate()
 
-  // Every filter applies as soon as it changes; no "apply" step.
-  const [range, setRange] = useState<TimeRange>(DEFAULT_RANGE)
-  // Bounds are fixed when the range is chosen (presets end at "now"), so the
-  // query key stays stable until the range changes or the user refreshes.
-  const [bounds, setBounds] = useState(() => resolveRange(DEFAULT_RANGE)!)
-  const [model, setModel] = useState("")
-  const [keyName, setKeyName] = useState("")
-  const [view, setView] = useState<View>("success")
+  // Filters, page and the open record live in the URL: a refresh or a shared
+  // link restores the view, and Back undoes the last change. Every filter
+  // applies as soon as it changes; no "apply" step.
+  const [search, setSearch] = useSearchState(USAGE_SEARCH)
+  const { range, model, key: keyName, view, page, size: pageSize } = search
   const failedView = view === "failed"
-  const typedModel = useDebounced(model.trim(), TYPING_DELAY_MS)
-  const keyNames = useKeyNames()
-  const modelOptions = models.data ?? []
-  // A pick from the model list applies at once; free text waits for typing.
-  const appliedModel = modelOptions.length ? model.trim() : typedModel
 
-  const filters = useMemo<UsageLogFilters>(
-    () => ({
-      ...bounds,
-      type: 2,
-      ...(appliedModel ? { model_name: appliedModel } : {}),
-      ...(keyName ? { token_name: keyName } : {}),
-    }),
-    [bounds, appliedModel, keyName]
+  // Presets end at "now", pinned to the minute when the range is chosen, so
+  // the query key stays stable until the range changes or the user
+  // refreshes (and matches what the sidebar prefetched on hover).
+  const rangeParam = timeRangeToParam(range)
+  const [anchor, setAnchor] = useState(() => ({
+    range: rangeParam,
+    at: minuteAnchor(),
+  }))
+  if (anchor.range !== rangeParam) {
+    setAnchor({ range: rangeParam, at: minuteAnchor() })
+  }
+  const bounds = useMemo(
+    () =>
+      resolveRange(range, anchor.at) ??
+      resolveRange(DEFAULT_RANGE, anchor.at)!,
+    [range, anchor.at]
+  )
+
+  const keyNames = useQuery(keyQueries.names())
+  const modelOptions = models.data ?? []
+  // A pick from the model list applies at once. Free text (when the list is
+  // unavailable) is a local draft that reaches the URL once typing pauses.
+  const [modelDraft, setModelDraft] = useState(model)
+  const [syncedModel, setSyncedModel] = useState(model)
+  if (syncedModel !== model) {
+    // Changed from outside the field (Back, a pick, reset): show it.
+    setSyncedModel(model)
+    if (modelDraft.trim() !== model) setModelDraft(model)
+  }
+  useEffect(() => {
+    const typed = modelDraft.trim()
+    if (typed === model) return
+    const id = window.setTimeout(
+      () => setSearch({ model: typed, page: 1 }),
+      TYPING_DELAY_MS
+    )
+    return () => window.clearTimeout(id)
+  }, [modelDraft, model, setSearch])
+
+  const filters = useMemo(
+    () => usageFilters({ model, key: keyName }, bounds),
+    [model, keyName, bounds]
   )
 
   // The list follows the view; the figures above always describe successes.
@@ -151,23 +184,16 @@ export default function UsagePage() {
     () => (failedView ? { ...filters, type: ERROR_LOG_TYPE } : filters),
     [filters, failedView]
   )
-
-  const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(LOGS_PAGE_SIZE)
-  // Any change of filters, view or page size starts again from the first page.
   const filterKey = `${JSON.stringify(listFilters)}|${pageSize}`
-  const [lastFilterKey, setLastFilterKey] = useState(filterKey)
-  if (lastFilterKey !== filterKey) {
-    setLastFilterKey(filterKey)
-    setPage(1)
-  }
 
-  const logs = useLogs({ ...listFilters, p: page, page_size: pageSize })
+  const logs = useQuery(
+    usageQueries.logs({ ...listFilters, p: page, page_size: pageSize })
+  )
   const rowsKey = useSettledKey(`${filterKey}|${page}`, !logs.isPlaceholderData)
-  const stat = useUsageStat(filters)
+  const stat = useQuery(usageQueries.stat(filters))
   // No endpoint returns period token totals, so they are summed from the
   // call details themselves (all pages of the current filters).
-  const totals = useLogTotals(filters)
+  const totals = useQuery(usageQueries.totals(filters))
   const sums = totals.data
   // The applied period, shown under the figures it applies to.
   const period = `${captionDate.format(bounds.start_timestamp * 1000)} — ${captionDate.format(bounds.end_timestamp * 1000)}`
@@ -180,39 +206,57 @@ export default function UsagePage() {
   } = useVisibleColumns()
   const columns = failedView ? ERROR_COLUMNS : successColumns
 
-  const [detail, setDetail] = useState<{ log: UsageLog; open: boolean } | null>(
-    null
-  )
-  const context: CellContext = {
-    config,
-    onView: (log) => setDetail({ log, open: true }),
+  // The open record must be on the current page (there is no single-record
+  // endpoint). The last one shown stays mounted while the sheet closes.
+  const openLog =
+    search.log === null
+      ? null
+      : (logs.data?.items.find((item) => item.id === search.log) ?? null)
+  const [shownLog, setShownLog] = useState<UsageLog | null>(null)
+  if (openLog && openLog !== shownLog) setShownLog(openLog)
+  // A link to a record that is not on this page is dropped from the URL.
+  const staleLog =
+    search.log !== null && logs.isSuccess && !logs.isPlaceholderData && !openLog
+  useEffect(() => {
+    if (staleLog) setSearch({ log: null }, { replace: true })
+  }, [staleLog, setSearch])
+
+  function openDetail(log: UsageLog) {
+    setSearch({ log: log.id }, { state: DETAIL_STATE })
   }
+
+  function closeDetail() {
+    // Opened here: step back, so Back after closing does not reopen it.
+    if (isDetailState(location.state)) void navigate(-1)
+    else setSearch({ log: null }, { replace: true })
+  }
+
+  const context: CellContext = { config, onView: openDetail }
 
   const total = logs.data?.total ?? 0
   const pageCount = pageCountOf(total, logs.data?.page_size || pageSize)
   const fetching = logs.isFetching || stat.isFetching
   const filtered =
-    Boolean(model.trim() || keyName) ||
-    range.kind !== "preset" ||
-    range.preset !== DEFAULT_PRESET
+    Boolean(modelDraft.trim() || model || keyName) ||
+    rangeParam !== timeRangeToParam(DEFAULT_RANGE)
   const error = logs.error ?? stat.error
 
   function chooseRange(next: TimeRange) {
-    const nextBounds = resolveRange(next)
-    if (!nextBounds) return
-    setRange(next)
-    setBounds(nextBounds)
+    if (!resolveRange(next)) return
+    setSearch({ range: next, page: 1 })
   }
 
   function refresh() {
-    // Presets are re-anchored to "now"; fixed dates simply reload.
-    const next = resolveRange(range)
+    // Presets are re-anchored to "now". Within the same minute, or for
+    // fixed dates, the bounds do not move, so the same queries reload.
+    const at = minuteAnchor()
+    const next = resolveRange(range, at)
     if (
       next &&
       (next.start_timestamp !== bounds.start_timestamp ||
         next.end_timestamp !== bounds.end_timestamp)
     ) {
-      setBounds(next)
+      setAnchor({ range: rangeParam, at })
     } else {
       void logs.refetch()
       void stat.refetch()
@@ -221,9 +265,8 @@ export default function UsagePage() {
   }
 
   function resetFilters() {
-    chooseRange(DEFAULT_RANGE)
-    setModel("")
-    setKeyName("")
+    setModelDraft("")
+    setSearch({ range: DEFAULT_RANGE, model: "", key: "", page: 1 })
   }
 
   return (
@@ -306,7 +349,7 @@ export default function UsagePage() {
               value={[view]}
               onValueChange={(value) => {
                 if (value[0] === "success" || value[0] === "failed") {
-                  setView(value[0])
+                  setSearch({ view: value[0], page: 1 })
                 }
               }}
               aria-label="记录类型"
@@ -333,7 +376,7 @@ export default function UsagePage() {
                   items={modelOptions}
                   value={model || null}
                   onValueChange={(value: string | null) =>
-                    setModel(value ?? "")
+                    setSearch({ model: value ?? "", page: 1 })
                   }
                 >
                   <ComboboxInput
@@ -359,8 +402,8 @@ export default function UsagePage() {
                     aria-label="模型"
                     placeholder="全部模型"
                     maxLength={200}
-                    value={model}
-                    onChange={(event) => setModel(event.target.value)}
+                    value={modelDraft}
+                    onChange={(event) => setModelDraft(event.target.value)}
                   />
                 </InputGroup>
               )}
@@ -370,7 +413,7 @@ export default function UsagePage() {
                 items={keyNames.data ?? []}
                 value={keyName || null}
                 onValueChange={(value: string | null) =>
-                  setKeyName(value ?? "")
+                  setSearch({ key: value ?? "", page: 1 })
                 }
               >
                 <ComboboxInput
@@ -530,10 +573,11 @@ export default function UsagePage() {
               summary={`共 ${formatNumber(total)} 条`}
               controls={
                 <Select
-                  items={PAGE_SIZES}
+                  items={PAGE_SIZE_ITEMS}
                   value={String(pageSize)}
                   onValueChange={(value) => {
-                    if (value) setPageSize(Number(value))
+                    const size = PAGE_SIZES.find((item) => String(item) === value)
+                    if (size) setSearch({ size, page: 1 })
                   }}
                 >
                   <SelectTrigger size="sm" aria-label="每页条数">
@@ -541,7 +585,7 @@ export default function UsagePage() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
-                      {PAGE_SIZES.map((item) => (
+                      {PAGE_SIZE_ITEMS.map((item) => (
                         <SelectItem key={item.value} value={item.value}>
                           {item.label}
                         </SelectItem>
@@ -552,7 +596,7 @@ export default function UsagePage() {
               }
               page={page}
               pageCount={pageCount}
-              onPageChange={setPage}
+              onPageChange={(next) => setSearch({ page: next })}
               disabled={logs.isFetching}
             />
           </CardFooter>
@@ -560,13 +604,13 @@ export default function UsagePage() {
       </Card>
 
       <LogDetailSheet
-        log={detail?.log ?? null}
-        open={detail?.open === true}
-        onOpenChange={(open) =>
-          setDetail((current) => current && { ...current, open })
-        }
+        log={openLog ?? shownLog}
+        open={openLog !== null}
+        onOpenChange={(open) => {
+          if (!open) closeDetail()
+        }}
         onOpenChangeComplete={(open) => {
-          if (!open) setDetail(null)
+          if (!open) setShownLog(null)
         }}
         config={config}
       />

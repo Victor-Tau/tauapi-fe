@@ -10,6 +10,7 @@
 - 通用成功响应为 JSON 对象 `{"success":true,"data":...}`。表中响应字段默认位于 `data`，标明「顶层」的字段与 `data` 同级。「成功标记」表示前端只检查请求成功。Stripe 报价和支付接口还兼容省略 `success`、使用顶层 `message: "success"` 的成功响应。
 - 通用分页 `data` 包含 `page`、`page_size`、`total`、`items`。前端接受 `items: null` 并按空数组处理。VIP 成长记录位于 `data.records`，使用 `items` 和 `total`。
 - `:id` 和 `:sid` 为路径参数。`/api/token/` 的末尾斜杠按前端请求原样保留。表中 `—` 表示前端未传参数。
+- 侧栏链接被鼠标悬停 80 ms 或获得键盘焦点时，前端提前发送目标页面首屏的 GET 请求，参数与打开页面时相同，30 秒内进入页面不再重复请求。用户最终未进入页面时，这些请求同样会发生。用量合计、仪表板 Token 趋势和活动热力图需要全量扫描，不预取。
 
 ## 登录、注册与找回密码（9 个）
 
@@ -26,6 +27,14 @@
 | POST | `/api/user/reset` | 公开 | 请求体 `email`、`token` | 重置成功后返回的新密码字符串 |
 
 登录凭据包含 `access_token`、`token_type`、`access_expires_at`、`session.sid`、`user`。密码加密配置同时用于登录和 `POST /api/verify` 的密码验证。登录完成后，刷新 Cookie 应支持页面重新加载时恢复会话。退出后，当前会话应失效。
+
+同一浏览器的多个标签页共享刷新 Cookie。前端通过 `BroadcastChannel` 和 Web Locks 同步登录状态，浏览器不支持时各标签页独立运行：
+
+- 登录（含 2FA 验证）、刷新和退出在所有标签页间串行执行，同一时刻最多一个请求使用刷新 Cookie。
+- 某个标签页登录后，其他标签页（包括未登录的）立即调用一次刷新接口，不附带 `X-Auth-Session`，改用 Cookie 对应的会话。
+- 某个标签页应用轮换凭据后，同一会话的其他标签页在下一次 JWT 请求前先调用刷新接口，附带 `X-Auth-Session`。
+- 某个标签页的刷新被拒绝后，其他已登录的标签页各调用一次刷新接口确认会话状态，不附带 `X-Auth-Session`。
+- 某个标签页退出后，其他标签页直接清除内存中的会话，不发送请求。
 
 ## 个人资料与安全（14 个）
 
@@ -89,7 +98,7 @@ Key 配置包含 `name`、`expired_time`、`remain_quota`、`unlimited_quota`、
 | GET | `/api/log/self/stat` | 同一筛选参数，省略 `p`、`page_size` | `quota`、`rpm`、`tpm` |
 | GET | `/api/data/self` | 查询 `start_timestamp`、`end_timestamp` | 聚合记录数组，前端读取 `created_at`、`token_used` 来生成活动热力图 |
 
-时间筛选值为 Unix 秒。用量合计和仪表板的 Token 趋势通过分页读取 `/api/log/self` 在前端汇总。活动热力图按 `/api/status` 的 `log_max_range_days` 分段请求 `/api/data/self`。
+时间筛选值为 Unix 秒。用量页和钱包页以当前分钟的最后一秒作为「现在」计算时间区间，`end_timestamp` 可能比服务器当前时间晚最多 59 秒，后端应正常查询，不应拒绝。用量合计和仪表板的 Token 趋势通过分页读取 `/api/log/self` 在前端汇总。活动热力图按 `/api/status` 的 `log_max_range_days` 分段请求 `/api/data/self`。
 
 ## 钱包、充值与 VIP（6 个）
 

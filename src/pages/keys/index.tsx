@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   CircleAlertIcon,
   CircleCheckIcon,
@@ -83,18 +83,16 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import {
-  KEYS_PAGE_SIZE,
-  useKeys,
-  usePricing,
-  useSelfGroups,
-  useSiteStatus,
-} from "@/hooks/use-queries"
+import { searchField, useSearchState } from "@/hooks/use-search-state"
 import { useSettledKey } from "@/hooks/use-settled-key"
-import { queryKeys } from "@/lib/query"
-import type { ModelApiToken, UserGroups } from "@/types/api"
+import type { ModelApiToken } from "@/api/schemas/keys"
+import type { UserGroups } from "@/api/schemas/user"
 import { formatNumber, formatQuota, formatUnixSeconds } from "@/utils/format"
-import { canEditKey, keyStatus, regroupKeyPayload } from "@/utils/key-form"
+import { canEditKey, keyStatus, regroupKeyPayload } from "@/domain/key-form"
+import { KEYS_PAGE_SIZE, keyQueries } from "@/queries/keys"
+import { pricingQueries } from "@/queries/pricing"
+import { siteQueries } from "@/queries/site"
+import { userQueries } from "@/queries/user"
 
 import { DeleteKeyDialog } from "./delete-key-dialog"
 import { KeyFormDialog } from "./key-form-dialog"
@@ -120,20 +118,24 @@ interface Closable<T> {
   open: boolean
 }
 
+/** The list page is in the URL, so a refresh or Back keeps it. */
+const KEYS_SEARCH = { page: searchField.int(1) }
+
 export default function KeysPage() {
   const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
-  const [page, setPage] = useState(1)
+  const [{ page }, setSearch] = useSearchState(KEYS_SEARCH)
+  const setPage = (next: number) => setSearch({ page: next })
   const [busyId, setBusyId] = useState<number | null>(null)
   const [editing, setEditing] = useState<Closable<ModelApiToken> | null>(null)
   const [deleting, setDeleting] = useState<Closable<ModelApiToken> | null>(null)
   const [secret, setSecret] = useState<RevealedKey | null>(null)
 
-  const keys = useKeys(page, KEYS_PAGE_SIZE)
+  const keys = useQuery(keyQueries.list(page))
   const rowsKey = useSettledKey(page, !keys.isPlaceholderData)
-  const site = useSiteStatus()
-  const groups = useSelfGroups()
-  const pricing = usePricing()
+  const site = useQuery(siteQueries.status())
+  const groups = useQuery(userQueries.groups())
+  const pricing = useQuery(pricingQueries.catalog())
   const groupIcons = useGroupVendorIcons(pricing.data)
   const items = keys.data?.items ?? []
   const total = keys.data?.total ?? 0
@@ -166,7 +168,7 @@ export default function KeysPage() {
   }
 
   const invalidateKeys = () =>
-    queryClient.invalidateQueries({ queryKey: queryKeys.keysAll })
+    queryClient.invalidateQueries({ queryKey: keyQueries.all() })
 
   const toggle = useMutation({
     mutationFn: (token: ModelApiToken) =>

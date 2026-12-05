@@ -8,7 +8,7 @@ import { apiClient } from "@/api/request"
 import { ThemeProvider, useTheme } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { queryClient } from "@/lib/query"
+import { queryClient } from "@/queries/client"
 import { router } from "@/router"
 
 // Resume the session from the httpOnly refresh cookie. Failures surface through

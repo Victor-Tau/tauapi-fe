@@ -1,4 +1,5 @@
 import { useRef, useState } from "react"
+import { useQuery } from "@tanstack/react-query"
 import { LogOutIcon, UserCogIcon } from "lucide-react"
 import { useNavigate } from "react-router"
 import { toast } from "sonner"
@@ -22,9 +23,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { useAuth } from "@/hooks/use-auth"
-import { useSelf, useVipConfig } from "@/hooks/use-queries"
 import { GroupBadge, VipBadge } from "@/pages/profile/vip-badges"
-import { accountSpecial, accountTier, frameBadge } from "@/utils/vip"
+import { accountSpecial, accountTier, frameBadge } from "@/domain/vip"
+import { userQueries } from "@/queries/user"
+import { useRoutePrefetch } from "@/hooks/use-route-prefetch"
+import { useVipConfig } from "@/hooks/use-vip-config"
 
 /**
  * Footer user card. On a hovering mouse the menu opens upwards (same width as
@@ -33,8 +36,9 @@ import { accountSpecial, accountTier, frameBadge } from "@/utils/vip"
  */
 export function NavUser({ onNavigate }: { onNavigate: () => void }) {
   const { user, logout } = useAuth()
-  const { data: profile } = useSelf()
+  const { data: profile } = useQuery(userQueries.self())
   const navigate = useNavigate()
+  const prefetchProps = useRoutePrefetch()
   const { expanded, setPopupOpen } = useRail()
   const [pending, setPending] = useState(false)
   // Base UI moves focus into any menu it opens. For a hover-open, remember
@@ -150,6 +154,7 @@ export function NavUser({ onNavigate }: { onNavigate: () => void }) {
       >
         <DropdownMenuGroup>
           <DropdownMenuItem
+            {...prefetchProps("/security")}
             onClick={() => {
               onNavigate()
               void navigate("/security")

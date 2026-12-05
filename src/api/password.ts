@@ -1,4 +1,4 @@
-import type { LoginEncryptionInfo } from '@/types/api'
+import type { LoginEncryptionInfo } from './schemas/auth'
 import { ApiError } from './errors'
 
 function encodeBase64(bytes: Uint8Array): string {

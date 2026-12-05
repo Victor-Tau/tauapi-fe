@@ -11,9 +11,9 @@ import {
   requestProof,
   securityErrorMessage,
   startTwoFASetup,
-  type TwoFASetup,
   type VerificationScope,
 } from "@/api/security"
+import type { TwoFASetup } from "@/api/schemas/security"
 import { CopyButton } from "@/components/copy-button"
 import { ErrorAlert } from "@/components/error-alert"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -37,7 +37,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
-import { queryKeys } from "@/lib/query"
+import { securityQueries } from "@/queries/security"
 
 import { useVerificationMode } from "./use-verification-mode"
 
@@ -170,13 +170,19 @@ function VerifyStep({
         onSetup(await startTwoFASetup(proof))
       } else if (action === "disable") {
         await disableTwoFA(proof)
-        void queryClient.invalidateQueries({ queryKey: queryKeys.twoFA })
-        void queryClient.invalidateQueries({ queryKey: queryKeys.sessions })
+        void queryClient.invalidateQueries({
+          queryKey: securityQueries.twoFA().queryKey,
+        })
+        void queryClient.invalidateQueries({
+          queryKey: securityQueries.sessions().queryKey,
+        })
         toast.success("两步验证已关闭")
         onDone()
       } else {
         const codes = await regenerateBackupCodes(proof)
-        void queryClient.invalidateQueries({ queryKey: queryKeys.twoFA })
+        void queryClient.invalidateQueries({
+          queryKey: securityQueries.twoFA().queryKey,
+        })
         onCodes(codes)
       }
     } catch (caught) {
@@ -278,8 +284,12 @@ function EnrolStep({
     setError(null)
     try {
       await enableTwoFA(setup.flow_token, code)
-      void queryClient.invalidateQueries({ queryKey: queryKeys.twoFA })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.sessions })
+      void queryClient.invalidateQueries({
+        queryKey: securityQueries.twoFA().queryKey,
+      })
+      void queryClient.invalidateQueries({
+        queryKey: securityQueries.sessions().queryKey,
+      })
       toast.success("两步验证已启用，其他设备已退出登录")
       onDone()
     } catch (caught) {

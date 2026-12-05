@@ -16,6 +16,7 @@ npm run dev        # http://127.0.0.1:5174
 | `npm run preview` | 预览生产构建，端口 4174 |
 | `npm run typecheck` | 仅类型检查 |
 | `npm run lint` | ESLint |
+| `npm test` | Vitest 单元测试（计费 / 格式化纯函数、ApiClient 刷新与多标签页同步、URL 状态、预取）；`npm run test:watch` 为监听模式 |
 
 开发服务器绑定 `127.0.0.1`：登录密码在浏览器内用 Web Crypto 加密，必须在 HTTPS 或 localhost 下运行。
 
@@ -55,9 +56,13 @@ Turnstile 脚本和 iframe 由浏览器从 `https://challenges.cloudflare.com` �
 
 ```
 src/
-├── api/ types/ utils/    # 从 Vue 工程迁移的接口层与工具函数（逻辑未改动）
-├── lib/                  # QueryClient 与 query key、路由辅助、密钥表单 schema
-├── hooks/                # 登录态（useSyncExternalStore）、各接口的 query hook
+├── api/                  # ApiClient（request.ts）、多标签页同步（auth-sync.ts）与按业务划分的请求函数
+├── api/schemas/          # 接口响应的 Zod schema；类型全部由 z.infer 推导，不再手写
+├── queries/              # 按模块的 TanStack Query queryOptions 工厂与 QueryClient（client.ts）
+├── domain/               # 业务规则纯函数：计费表达式、VIP 等级、余额续航、日志元数据、密钥表单等
+├── utils/                # 与业务无关的工具：数字 / 金额格式化、日期、时间范围、剪贴板
+├── lib/                  # 路由辅助、shadcn 的 cn()
+├── hooks/                # 登录态（useSyncExternalStore）、URL 查询参数状态、侧栏悬停预取
 ├── components/ui/        # 由 shadcn CLI 生成后按设计系统手工调整过（文件头有说明）；重新 add 会覆盖这些修改，需要手动合并
 ├── components/app-shell/ # 侧栏展开状态、悬停防抖等外壳逻辑
 ├── styles/               # motion.css（缓动、浮层进出、骨架扫光）、shell.css（侧栏与右上角状态卡）
@@ -70,7 +75,11 @@ src/
 ## 约定
 
 - 登录态只存在内存里的 `ApiClient`（`src/api/request.ts`），React 通过 `useAuth()` 订阅；身份变化时自动清空除站点配置外的全部查询缓存。
-- 服务端数据统一走 TanStack Query：`/api/status` 全局共享 5 分钟，个人资料在页面间共享，卸载即取消请求；只有网络错误、429、5xx 会自动重试一次。
+- 多标签页：登录、退出、刷新令牌轮换通过 `BroadcastChannel("mltvrs_auth")` 通知其他标签页；会改动刷新 Cookie 的请求（登录、刷新、退出）用 Web Locks 跨标签页串行，避免两个标签页同时轮换同一个刷新令牌。收到“已过期”的标签页会先自己刷新确认，不直接信任广播。
+- 服务端数据统一走 TanStack Query：页面通过 `src/queries/*` 的 `queryOptions` 工厂取数（`useQuery(keyQueries.list(page))`），不要在组件里手写 query key；`/api/status` 全局共享 5 分钟，个人资料在页面间共享，卸载即取消请求；只有网络错误、429、5xx 会自动重试一次。
+- 新增接口：先在 `api/schemas/` 写 schema 并导出 `z.infer` 类型，再在 `api/` 写请求函数，最后在 `queries/` 写工厂。
+- 筛选、分页、时间范围、详情抽屉 ID 存在 URL 查询参数里（`useSearchState` + 每页的字段表，如 `pages/usage/search.ts`），刷新和分享链接可还原；非法参数按字段回退到默认值。
+- 侧栏悬停 80 ms 或获得焦点时按 `pages/prefetch.ts` 预取目标页的首屏数据。只预取轻量查询；全量扫描（用量合计、趋势、热力图）不预取。依赖“现在”的查询用 `minuteAnchor()` 对齐到分钟，预取与页面挂载得到同一个 key。
 - 完整密钥（查看密钥）和编辑前的密钥详情直接请求、不进入缓存；关闭弹窗即从内存清除。
 - 主题偏好保存在 `localStorage` 的 `api-console-theme`（与旧版同名），只有浅色 / 深色两档，点右上角圆形按钮切换；首次访问按系统偏好决定初始值。
 - 视觉 token（色阶、圆角、字重补偿、缓动、阴影）集中在 `src/index.css`，设计基准是根目录的 `demo.html`。

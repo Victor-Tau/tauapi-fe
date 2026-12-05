@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
-import type { Announcement, SiteStatus } from "@/types/api"
+import type { Announcement, SiteStatus } from "@/api/schemas/site"
 
 /** The upstream console's announcement types; anything else reads "通知". */
 const TYPES: Record<string, { label: string; dot: string }> = {

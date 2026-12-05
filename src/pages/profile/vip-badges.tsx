@@ -13,7 +13,7 @@ import {
 
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
-import { tierLabel, type VipTier } from "@/utils/vip"
+import { tierLabel, type VipTier } from "@/domain/vip"
 
 /** One icon per VIP level, 0–5. */
 const TIER_ICONS: LucideIcon[] = [

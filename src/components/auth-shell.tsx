@@ -1,4 +1,5 @@
 import type { ReactNode } from "react"
+import { useQuery } from "@tanstack/react-query"
 
 import { errorMessage } from "@/api/errors"
 import { AppBrand } from "@/components/app-brand"
@@ -8,7 +9,7 @@ import {
   type LoginMascotsProps,
 } from "@/components/login-mascots"
 import { ModeToggle } from "@/components/mode-toggle"
-import { useSiteStatus } from "@/hooks/use-queries"
+import { siteQueries } from "@/queries/site"
 
 // Underlined fields and pill buttons, after the "Welcome back!" mock-up.
 export const AUTH_LABEL = "text-[15px] font-medium"
@@ -38,7 +39,7 @@ export function AuthShell({
   footer?: ReactNode
   children: ReactNode
 }) {
-  const site = useSiteStatus()
+  const site = useQuery(siteQueries.status())
   return (
     <div className="grid min-h-svh bg-background lg:grid-cols-2">
       <aside className="hidden flex-col overflow-hidden bg-muted/50 lg:flex">

@@ -1,4 +1,5 @@
-import type { SiteStatus, UsageLog } from '@/types/api'
+import type { SiteStatus } from '@/api/schemas/site'
+import type { UsageLog } from '@/api/schemas/usage'
 import type { LogMessage } from './log-other'
 
 /** Log types that can move the balance (`model/log.go`). */

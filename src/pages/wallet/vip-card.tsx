@@ -1,4 +1,5 @@
 import { cn } from "cn"
+import { useQuery } from "@tanstack/react-query"
 import { ChevronRightIcon, ReceiptTextIcon, SparklesIcon } from "lucide-react"
 import { useState } from "react"
 
@@ -28,9 +29,9 @@ import {
 import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { DataPagination, pageCountOf } from "@/components/data-pagination"
-import { useGrowth, useVipConfig } from "@/hooks/use-queries"
 import { useSettledKey } from "@/hooks/use-settled-key"
-import type { GrowthEvent, SelfProfile } from "@/types/api"
+import type { SelfProfile } from "@/api/schemas/user"
+import type { GrowthEvent } from "@/api/schemas/wallet"
 import { formatUnixSeconds } from "@/utils/format"
 import {
   accountTier,
@@ -41,12 +42,12 @@ import {
   vipProgress,
   type VipProgress,
   type VipTier,
-} from "@/utils/vip"
+} from "@/domain/vip"
 
 import { TierIcon, tierTone, VipBadge } from "@/pages/profile/vip-badges"
+import { GROWTH_PREVIEW_ROWS, walletQueries } from "@/queries/wallet"
+import { useVipConfig } from "@/hooks/use-vip-config"
 
-/** Rows previewed under "成长值记录"; the rest open in a dialog. */
-const PREVIEW_ROWS = 3
 /** Rows per page in the "全部记录" dialog. */
 const DIALOG_PAGE_SIZE = 20
 
@@ -199,7 +200,7 @@ function GrowthRecordList({
 /** Every record of the window, paged by the server. Mounted only while open. */
 function AllGrowthRecords({ windowDays }: { windowDays: number }) {
   const [page, setPage] = useState(1)
-  const growth = useGrowth(page, DIALOG_PAGE_SIZE)
+  const growth = useQuery(walletQueries.growth(page, DIALOG_PAGE_SIZE))
   const rowsKey = useSettledKey(page, !growth.isPlaceholderData)
   const records = growth.data?.records
   return (
@@ -325,7 +326,7 @@ function CustomGroupNote({ amount }: { amount: number | undefined }) {
 /** VIP level, progress to the next one, the tier ladder and growth records. */
 export function VipCard({ user }: { user: SelfProfile }) {
   const { tiers, windowDays: siteWindow } = useVipConfig()
-  const growth = useGrowth(1, PREVIEW_ROWS)
+  const growth = useQuery(walletQueries.growth(1, GROWTH_PREVIEW_ROWS))
   const data = growth.data
   // The growth endpoint's level is read with the total; fall back to the profile.
   const current = accountTier(

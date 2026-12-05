@@ -4,7 +4,7 @@ import { CircleXIcon, ExternalLinkIcon, TicketIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { errorMessage } from "@/api/errors"
-import { redeemCode } from "@/api/user"
+import { redeemCode } from "@/api/wallet"
 import { Button } from "@/components/ui/button"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import {
@@ -13,9 +13,10 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group"
-import { queryKeys } from "@/lib/query"
-import type { SiteStatus } from "@/types/api"
+import type { SiteStatus } from "@/api/schemas/site"
 import { formatQuota } from "@/utils/format"
+import { userQueries } from "@/queries/user"
+import { walletQueries } from "@/queries/wallet"
 
 /** Redeeming a code into the balance, plus the admin's top-up link. */
 export function RedeemSection({
@@ -36,8 +37,12 @@ export function RedeemSection({
     onSuccess: (quota) => {
       setCode("")
       toast.success(`兑换成功，已到账 ${formatQuota(quota, config)}`)
-      void queryClient.invalidateQueries({ queryKey: queryKeys.self })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.growthAll })
+      void queryClient.invalidateQueries({
+        queryKey: userQueries.self().queryKey,
+      })
+      void queryClient.invalidateQueries({
+        queryKey: walletQueries.growthAll(),
+      })
     },
     // Not retried: a code is single-use and the server rate-limits redeeming.
     onError: (cause) => setError(errorMessage(cause)),

@@ -20,6 +20,8 @@ jobs:
           package-manager-cache: false
       - name: Install dependencies
         run: taskset -c 0 npm ci --no-audit --no-fund
+      - name: Run unit tests
+        run: taskset -c 0 npm test
       - name: Build static site
         run: taskset -c 0 npm run build
       - name: Package deployment files

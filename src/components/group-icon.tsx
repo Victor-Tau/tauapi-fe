@@ -4,7 +4,11 @@ import { LayersIcon } from "lucide-react"
 import cnGroupIcon from "@/assets/group-cn.svg?raw"
 import { ModelIcon, modelBrand } from "@/components/model-icon"
 import { cn } from "@/lib/utils"
-import type { PricingCatalog, PricingModel, PricingVendor } from "@/types/api"
+import type {
+  PricingCatalog,
+  PricingModel,
+  PricingVendor,
+} from "@/api/schemas/pricing"
 
 /** Hand-picked marks for named groups; others use their models' vendor. */
 const GROUP_ICONS: Record<string, string> = {

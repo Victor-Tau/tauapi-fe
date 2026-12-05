@@ -1,8 +1,9 @@
 import { NavLink } from "react-router"
+import { useQuery } from "@tanstack/react-query"
 
-import { useSiteStatus } from "@/hooks/use-queries"
 import { BlipLogo } from "@/components/blip-logo"
 import { cn } from "@/lib/utils"
+import { siteQueries } from "@/queries/site"
 
 const APP_NAME = "MLTVRS"
 
@@ -12,7 +13,7 @@ function withV(version: string) {
 
 /** Front-end version from package.json; back-end from `/api/status`. */
 export function useVersions() {
-  const { data } = useSiteStatus()
+  const { data } = useQuery(siteQueries.status())
   return {
     fe: withV(__APP_VERSION__),
     be: data?.version ? withV(data.version) : "未知",

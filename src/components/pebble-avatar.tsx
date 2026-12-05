@@ -1,7 +1,7 @@
 import type { ReactNode } from "react"
 
 import { cn } from "@/lib/utils"
-import type { PebbleConfig } from "@/types/api"
+import type { PebbleConfig } from "@/api/schemas/user"
 
 /**
  * Pebble — the user avatar (design: pebble.html). Users may save their own

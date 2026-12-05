@@ -10,10 +10,10 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import type { SelfProfile } from "@/types/api"
-import { statusText } from "@/utils/account"
+import type { SelfProfile } from "@/api/schemas/user"
+import { statusText } from "@/domain/account"
 import { formatUnixSeconds } from "@/utils/format"
-import { accountSpecial, STUDENT_GROUP, type VipTier } from "@/utils/vip"
+import { accountSpecial, STUDENT_GROUP, type VipTier } from "@/domain/vip"
 
 import { VipBadge } from "./vip-badges"
 

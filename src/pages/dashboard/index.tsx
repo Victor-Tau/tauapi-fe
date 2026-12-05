@@ -7,7 +7,7 @@ import {
   PlusIcon,
 } from "lucide-react"
 import { Link } from "react-router"
-import { useQueryClient } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 
 import type { TrendUnit } from "@/api/usage"
 import { ErrorAlert } from "@/components/error-alert"
@@ -35,21 +35,17 @@ import {
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useAuth } from "@/hooks/use-auth"
 import {
-  KEYS_PAGE_SIZE,
-  useKeys,
-  useSelf,
-  useSiteStatus,
-  useTokenTrend,
-} from "@/hooks/use-queries"
-import {
   CLAUDE_CODE_SETTINGS,
   CODEX_CONFIG,
   KEY_PLACEHOLDER,
   SDK_BASE_URL,
 } from "@/lib/endpoint"
-import { queryKeys } from "@/lib/query"
 import { formatNumber, quotaDisplay } from "@/utils/format"
 import { exceedsMaxRange, resolvePreset } from "@/utils/time-range"
+import { keyQueries } from "@/queries/keys"
+import { siteQueries } from "@/queries/site"
+import { usageQueries } from "@/queries/usage"
+import { userQueries } from "@/queries/user"
 
 import { AnnouncementsCard } from "./announcements-card"
 import { TokenTrendChart, TokenTrendSummary } from "./token-trend-card"
@@ -92,8 +88,8 @@ function isPeriod(value: unknown): value is Period {
 export default function DashboardPage() {
   const queryClient = useQueryClient()
   const { user } = useAuth()
-  const self = useSelf()
-  const site = useSiteStatus()
+  const self = useQuery(userQueries.self())
+  const site = useQuery(siteQueries.status())
   const [period, setPeriod] = useState<Period>("today")
   // A fixed range per selection: presets end at "now", so it must not be
   // recomputed on every render or every render would be a new query.
@@ -109,9 +105,9 @@ export default function DashboardPage() {
     })
   }
 
-  const keys = useKeys(1, KEYS_PAGE_SIZE)
+  const keys = useQuery(keyQueries.list(1))
   const { unit, caption } = PERIODS[period]
-  const trend = useTokenTrend(range, unit)
+  const trend = useQuery(usageQueries.trend(range, unit))
 
   const config = site.data
   const profile = self.data ?? user
@@ -128,8 +124,10 @@ export default function DashboardPage() {
 
   function refresh() {
     setRange(resolvePreset(PERIODS[period].preset))
-    void queryClient.invalidateQueries({ queryKey: queryKeys.self })
-    void queryClient.invalidateQueries({ queryKey: queryKeys.keysAll })
+    void queryClient.invalidateQueries({
+      queryKey: userQueries.self().queryKey,
+    })
+    void queryClient.invalidateQueries({ queryKey: keyQueries.all() })
     // Announcements come with the site status.
     void site.refetch()
   }

@@ -1,6 +1,6 @@
 import { z } from "zod"
 
-import { validateKeyForm, type KeyFormValues } from "@/utils/key-form"
+import { validateKeyForm, type KeyFormValues } from "@/domain/key-form"
 
 /**
  * The rules live in `validateKeyForm` (shared with the old console); this

@@ -1,4 +1,4 @@
-import type { CreateKeyRequest, ModelApiToken, UpdateKeyRequest } from '@/types/api'
+import type { CreateKeyRequest, ModelApiToken, UpdateKeyRequest } from '@/api/schemas/keys'
 
 export interface KeyFormValues {
   name: string

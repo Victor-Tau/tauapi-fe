@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { apiClient } from './request'
-import { parseData } from './schema'
+import { parseData } from './schemas/common'
 import { queryString } from './shared'
 
 /** Mails a 6-digit code for registration (only when email verification is on). */

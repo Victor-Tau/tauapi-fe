@@ -1,10 +1,16 @@
 import { z } from 'zod'
 import { apiClient } from './request'
 import { ApiError } from './errors'
-import { keyRequestSchema, pageSchema, parseData, tokenSchema } from './schema'
+import { pageSchema, parseData } from './schemas/common'
+import { keyRequestSchema, tokenSchema, type CreateKeyRequest, type ModelApiToken, type UpdateKeyRequest } from './schemas/keys'
 import { queryString, validateFilters } from './shared'
-import { toRelayKey } from '@/utils/format'
-import type { CreateKeyRequest, ModelApiToken, UpdateKeyRequest } from '@/types/api'
+
+/** Normalises a revealed key to "sk-…"; masked or blank values are rejected. */
+export function toRelayKey(raw: string): string {
+  const key = raw.trim().replace(/^(?:sk-)+/, '')
+  if (!key || /[\s*•]/.test(key)) throw new ApiError('服务器未返回有效的完整密钥。', 200, 'INVALID_RELAY_KEY')
+  return `sk-${key}`
+}
 
 function keyPath(id: number): string {
   if (!Number.isSafeInteger(id) || id <= 0) throw new ApiError('密钥 ID 无效。', 400, 'INVALID_KEY_ID')

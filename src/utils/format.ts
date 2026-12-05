@@ -1,5 +1,4 @@
-import type { DateRange, SiteStatus } from '@/types/api'
-import { ApiError } from '@/api/errors'
+import type { SiteStatus } from '@/api/schemas/site'
 
 /** Every displayed number keeps exactly 3 decimal places. */
 export const DECIMALS = 3
@@ -93,21 +92,6 @@ export function formatUnixSeconds(seconds: number | null | undefined, options?: 
   return new Intl.DateTimeFormat('zh-CN', options ?? {
     year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
   }).format(date)
-}
-
-/** Calendar days in the browser's local timezone, converted to Unix seconds. */
-export function getDateRange(days: number, now = new Date()): DateRange {
-  if (!Number.isInteger(days) || days < 1 || days > 366) throw new Error('日期范围无效')
-  const start = new Date(now)
-  start.setHours(0, 0, 0, 0)
-  start.setDate(start.getDate() - days + 1)
-  return { start_timestamp: Math.floor(start.getTime() / 1000), end_timestamp: Math.floor(now.getTime() / 1000) }
-}
-
-export function toRelayKey(raw: string): string {
-  const key = raw.trim().replace(/^(?:sk-)+/, '')
-  if (!key || /[\s*•]/.test(key)) throw new ApiError('服务器未返回有效的完整密钥。', 200, 'INVALID_RELAY_KEY')
-  return `sk-${key}`
 }
 
 /** Latency in milliseconds: "525 ms" below a second, "2.960 s" above. */

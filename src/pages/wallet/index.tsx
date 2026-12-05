@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { ChevronRightIcon, KeyRoundIcon } from "lucide-react"
 import { Link } from "react-router"
-import { useQueryClient } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 
 import { ErrorAlert } from "@/components/error-alert"
 import { PageHeading } from "@/components/page-heading"
@@ -40,19 +40,18 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
-import { queryKeys } from "@/lib/query"
-import {
-  useAllKeys,
-  useSelf,
-  useSiteStatus,
-  useTopUpInfo,
-  useUsageStat,
-} from "@/hooks/use-queries"
-import type { ModelApiToken, SiteStatus } from "@/types/api"
-import { formatQuota, getDateRange, quotaDisplay } from "@/utils/format"
-import { keyStatus } from "@/utils/key-form"
-import { resolvePreset } from "@/utils/time-range"
-import { keySpend, recentDays } from "@/utils/wallet"
+import type { ModelApiToken } from "@/api/schemas/keys"
+import type { SiteStatus } from "@/api/schemas/site"
+import { getDateRange } from "@/utils/date"
+import { formatQuota, quotaDisplay } from "@/utils/format"
+import { keyStatus } from "@/domain/key-form"
+import { minuteAnchor, resolvePreset } from "@/utils/time-range"
+import { keySpend, recentDays } from "@/domain/wallet"
+import { keyQueries } from "@/queries/keys"
+import { siteQueries } from "@/queries/site"
+import { usageQueries } from "@/queries/usage"
+import { userQueries } from "@/queries/user"
+import { walletQueries } from "@/queries/wallet"
 
 import { BalanceCard } from "./balance-card"
 import { TopUpCard } from "./top-up-card"
@@ -65,13 +64,13 @@ type SpendPeriod = "today" | "recent" | "total"
 
 export default function WalletPage() {
   const queryClient = useQueryClient()
-  const self = useSelf()
-  const site = useSiteStatus()
-  const topUp = useTopUpInfo()
-  const keys = useAllKeys()
+  const self = useQuery(userQueries.self())
+  const site = useQuery(siteQueries.status())
+  const topUp = useQuery(walletQueries.topUpInfo())
+  const keys = useQuery(keyQueries.every())
   // Ranges end at "now", fixed for the visit and re-anchored on refresh, so
   // every render does not become a new query.
-  const [now, setNow] = useState(() => new Date())
+  const [now, setNow] = useState(() => minuteAnchor())
   const [period, setPeriod] = useState<SpendPeriod>("today")
 
   const config = site.data
@@ -80,9 +79,12 @@ export default function WalletPage() {
   const days = recentDays(config?.log_max_range_days)
   const todayRange = resolvePreset("today", now)
   const recentRange = getDateRange(days, now)
-  const today = useUsageStat(todayRange)
+  const today = useQuery(usageQueries.stat(todayRange))
   // The number of days depends on the site status, so wait for it.
-  const recent = useUsageStat(recentRange, site.isSuccess)
+  const recent = useQuery({
+    ...usageQueries.stat(recentRange),
+    enabled: site.isSuccess,
+  })
 
   const queries = [self, site, topUp, keys, today, recent]
   const failing = queries.filter((query) => query.isError)
@@ -106,14 +108,24 @@ export default function WalletPage() {
   const spendDisplay = quotaDisplay(spend.quota, config)
 
   function refresh() {
-    setNow(new Date())
+    // Within the same minute the ranges do not move: reload them as they are.
+    const at = minuteAnchor()
+    if (at.getTime() !== now.getTime()) setNow(at)
+    else {
+      void today.refetch()
+      void recent.refetch()
+    }
     void self.refetch()
     void site.refetch()
     void topUp.refetch()
     void keys.refetch()
-    void queryClient.invalidateQueries({ queryKey: queryKeys.growthAll })
-    void queryClient.invalidateQueries({ queryKey: queryKeys.topUpOrders })
-    void queryClient.invalidateQueries({ queryKey: ["balance-logs"] })
+    void queryClient.invalidateQueries({ queryKey: walletQueries.growthAll() })
+    void queryClient.invalidateQueries({
+      queryKey: walletQueries.orders().queryKey,
+    })
+    void queryClient.invalidateQueries({
+      queryKey: walletQueries.balanceLogsAll(),
+    })
   }
 
   return (

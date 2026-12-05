@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { CircleAlertIcon } from "lucide-react"
 import { Controller, useForm, useWatch } from "react-hook-form"
 import { toast } from "sonner"
@@ -50,16 +50,17 @@ import {
 import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import { GroupIcon, useGroupVendorIcons } from "@/components/group-icon"
-import { usePricing, useSelfGroups, useUserModels } from "@/hooks/use-queries"
-import { keyFormSchema } from "@/lib/key-form-schema"
-import { queryKeys } from "@/lib/query"
-import type { ModelApiToken } from "@/types/api"
+import { keyFormSchema } from "@/domain/key-form-schema"
+import type { ModelApiToken } from "@/api/schemas/keys"
 import {
   createKeyPayload,
   getKeyFormDefaults,
   updateKeyPayload,
   type KeyFormValues,
-} from "@/utils/key-form"
+} from "@/domain/key-form"
+import { keyQueries } from "@/queries/keys"
+import { pricingQueries } from "@/queries/pricing"
+import { userQueries } from "@/queries/user"
 
 const EXPIRATION_ITEMS = [
   { label: "永久有效", value: "never" },
@@ -111,9 +112,9 @@ function KeyForm({
   onDone: () => void
 }) {
   const queryClient = useQueryClient()
-  const groups = useSelfGroups()
-  const models = useUserModels()
-  const pricing = usePricing()
+  const groups = useQuery(userQueries.groups())
+  const models = useQuery(userQueries.models())
+  const pricing = useQuery(pricingQueries.catalog())
   const groupIcons = useGroupVendorIcons(pricing.data)
 
   const groupNames = useMemo(
@@ -156,7 +157,7 @@ function KeyForm({
         ? updateKey(updateKeyPayload(values, token))
         : createKey(createKeyPayload(values)),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.keysAll })
+      void queryClient.invalidateQueries({ queryKey: keyQueries.all() })
       toast.success(token ? "密钥已更新" : "密钥已创建")
       onDone()
     },

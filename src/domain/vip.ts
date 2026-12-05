@@ -1,4 +1,6 @@
-import type { GrowthEvent, SelfProfile, SiteStatus } from '@/types/api'
+import type { SiteStatus } from '@/api/schemas/site'
+import type { SelfProfile } from '@/api/schemas/user'
+import type { GrowthEvent } from '@/api/schemas/wallet'
 
 /**
  * VIP tiers of the top-up growth programme. The server is authoritative:

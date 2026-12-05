@@ -1,7 +1,7 @@
 import type { ReactNode } from "react"
 
 import { Skeleton } from "@/components/ui/skeleton"
-import type { ActivityStats } from "@/utils/activity"
+import type { ActivityStats } from "@/domain/activity"
 import { formatNumber, formatTokens } from "@/utils/format"
 
 const peakDay = new Intl.DateTimeFormat("zh-CN", {
