@@ -18,6 +18,7 @@ export const CLAUDE_CODE_SETTINGS = JSON.stringify(
       ANTHROPIC_AUTH_TOKEN: "sk-替换为你的 API 密钥",
       ANTHROPIC_MODEL: "claude-sonnet-5-5",
       CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+      CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS: "1",
     },
     model: "sonnet",
     modelSettings: {
