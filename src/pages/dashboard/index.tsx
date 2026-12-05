@@ -1,5 +1,11 @@
-import { useState } from "react"
-import { EyeIcon, FileJsonIcon, EyeOffIcon, PlusIcon } from "lucide-react"
+import { Fragment, useState } from "react"
+import {
+  EyeIcon,
+  FileCodeIcon,
+  FileJsonIcon,
+  EyeOffIcon,
+  PlusIcon,
+} from "lucide-react"
 import { Link } from "react-router"
 import { useQueryClient } from "@tanstack/react-query"
 
@@ -35,7 +41,12 @@ import {
   useSiteStatus,
   useTokenTrend,
 } from "@/hooks/use-queries"
-import { CLAUDE_CODE_SETTINGS, SDK_BASE_URL } from "@/lib/endpoint"
+import {
+  CLAUDE_CODE_SETTINGS,
+  CODEX_CONFIG,
+  KEY_PLACEHOLDER,
+  SDK_BASE_URL,
+} from "@/lib/endpoint"
 import { queryKeys } from "@/lib/query"
 import { formatNumber, quotaDisplay } from "@/utils/format"
 import { exceedsMaxRange, resolvePreset } from "@/utils/time-range"
@@ -286,10 +297,25 @@ export default function DashboardPage() {
               </QuickStep>
               <QuickStep
                 index={3}
-                title="配置 Claude Code"
-                body="写入 ~/.claude/settings.json 即可使用。"
+                title="配置 Claude Code / Codex"
+                body="复制配置示例，替换为你的 API 密钥即可使用。"
               >
-                <ClaudeCodeSettingsDialog />
+                <div className="flex flex-wrap gap-2">
+                  <ConfigExampleDialog
+                    icon={<FileJsonIcon data-icon="inline-start" />}
+                    label="Claude Code 配置"
+                    title="Claude Code 配置示例"
+                    description="保存为 ~/.claude/settings.json，并将 ANTHROPIC_AUTH_TOKEN 替换为你的 API 密钥。"
+                    config={CLAUDE_CODE_SETTINGS}
+                  />
+                  <ConfigExampleDialog
+                    icon={<FileCodeIcon data-icon="inline-start" />}
+                    label="Codex 配置"
+                    title="Codex 配置示例"
+                    description="保存为 ~/.codex/config.toml，并将 experimental_bearer_token 替换为你的 API 密钥。"
+                    config={CODEX_CONFIG}
+                  />
+                </div>
               </QuickStep>
             </ol>
           </CardContent>
@@ -350,34 +376,52 @@ function EndpointField({ label, url }: { label: string; url: string }) {
   )
 }
 
-/** A Claude Code settings.json example pointing at this API. */
-function ClaudeCodeSettingsDialog() {
+/** A client config example (Claude Code, Codex) pointing at this API. */
+function ConfigExampleDialog({
+  icon,
+  label,
+  title,
+  description,
+  config,
+}: {
+  icon: React.ReactNode
+  label: string
+  title: string
+  description: string
+  config: string
+}) {
   return (
     <Dialog>
       <DialogTrigger
         render={<Button variant="outline" size="sm" className="self-start" />}
       >
-        <FileJsonIcon data-icon="inline-start" />
-        查看配置示例
+        {icon}
+        {label}
       </DialogTrigger>
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Claude Code 配置示例</DialogTitle>
-          <DialogDescription>
-            保存为 ~/.claude/settings.json，并将 ANTHROPIC_AUTH_TOKEN 替换为你的
-            API 密钥。
-          </DialogDescription>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         <div className="relative min-h-0 overflow-hidden rounded-lg bg-row-alt">
           <pre className="max-h-[60svh] overflow-auto p-3 pr-12 font-mono text-[13px] leading-relaxed">
-            {CLAUDE_CODE_SETTINGS}
+            {config.split(KEY_PLACEHOLDER).map((part, index) => (
+              <Fragment key={index}>
+                {index > 0 && (
+                  <mark className="rounded bg-warning-bg px-1 font-semibold text-warning-text">
+                    {KEY_PLACEHOLDER}
+                  </mark>
+                )}
+                {part}
+              </Fragment>
+            ))}
           </pre>
           <CopyButton
             variant="ghost"
             size="icon-sm"
             className="absolute top-1.5 right-1.5 text-muted-foreground"
             aria-label="复制配置"
-            text={CLAUDE_CODE_SETTINGS}
+            text={config}
             what="配置"
           />
         </div>
