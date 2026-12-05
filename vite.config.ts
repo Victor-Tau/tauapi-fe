@@ -32,12 +32,11 @@ export default defineConfig(({ mode }) => {
       },
     },
     server: {
-      host: "0.0.0.0",
+      // Nginx serves the public development URL at https://70.39.180.109:5173.
+      host: "127.0.0.1",
       port: 5174,
       strictPort: true,
       https,
-      // Allow access via public IP / domain / tunnel hostnames.
-      allowedHosts: true,
       proxy: {
         "/api": {
           target: env.API_PROXY_TARGET || "http://70.39.180.109:3000",
