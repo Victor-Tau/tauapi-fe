@@ -22,6 +22,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Field, FieldDescription, FieldError } from "@/components/ui/field"
+import { useSelf, useVipConfig } from "@/hooks/use-queries"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
@@ -29,6 +30,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { queryKeys } from "@/lib/query"
 import type { SiteStatus } from "@/types/api"
 import { formatQuota } from "@/utils/format"
+import { accountTier, rebateText, tierLabel, type VipTier } from "@/utils/vip"
 
 const MIN_TOP_UP_AMOUNT = 10
 const MAX_TOP_UP_AMOUNT = 10_000
@@ -87,6 +89,31 @@ function stripeRate(config: SiteStatus | undefined, currency: string) {
   return null
 }
 
+const cents = (value: number) => Math.round(value * 100) / 100
+
+/**
+ * The VIP rebate the backend already folded into the quote's subtotal
+ * (Price × quantity × tier ratio), so the receipt can show list price minus
+ * discount. The list price comes from the Stripe unit price when that
+ * reproduces the quote, otherwise it is backed out of the tier ratio.
+ */
+function vipDiscount(
+  subtotal: number,
+  units: number,
+  tier: VipTier | undefined,
+  unitPrice: number | undefined
+) {
+  if (!tier || tier.ratio >= 1 || subtotal <= 0) return null
+  const listed = unitPrice ? cents(units * unitPrice) : undefined
+  const original =
+    listed !== undefined &&
+    Math.abs(cents(listed * tier.ratio) - subtotal) <= 0.01
+      ? listed
+      : cents(subtotal / tier.ratio)
+  const discount = cents(original - subtotal)
+  return discount > 0 ? { original, discount } : null
+}
+
 /**
  * Stripe checkout: pick an amount, then confirm the quoted price in a dialog
  * before the order is created. Its orders are listed in the bill.
@@ -99,6 +126,9 @@ export function StripeTopUpSection({
   info: TopUpInfo
 }) {
   const queryClient = useQueryClient()
+  const { tiers } = useVipConfig()
+  const tier = accountTier(useSelf().data, tiers)
+  const discounted = tier !== undefined && tier.ratio < 1
   const customRef = useRef<HTMLInputElement>(null)
   // Null until the user picks: the first option is selected up front.
   const [picked, setPicked] = useState<string | null>(null)
@@ -150,12 +180,27 @@ export function StripeTopUpSection({
     amount <= MAX_TOP_UP_AMOUNT
   const customInvalid = isOther && custom !== "" && !valid
   const range = `${minimum}-${MAX_TOP_UP_AMOUNT}`
-  // What the order adds to the balance, in the site's display unit.
+  // What the order adds to the balance, in the site's display unit, with one
+  // decimal: "¥50.0" rather than "¥50.000".
   const credited = config?.quota_per_unit
-    ? formatQuota((amount / multiplier) * config.quota_per_unit, config)
+    ? formatQuota(
+        (amount / multiplier) * config.quota_per_unit,
+        config
+      ).replace(/(\.\d)\d+(?=\D*$)/, "$1")
     : String(amount)
 
   const quoted = quote.isSuccess ? quote.data : null
+  const vip = quoted
+    ? vipDiscount(
+        quoted.subtotal,
+        amount / multiplier,
+        tier,
+        config?.stripe_unit_price
+      )
+    : null
+  // Before the VIP discount: "HK$59.50 (¥50)".
+  const listPrice = vip?.original ?? quoted?.subtotal ?? 0
+  const topUp = amountLabel(amount, config, multiplier)
   const fee = info.stripe_service_fee
   const currency =
     quoted?.currency ?? config?.stripe_currency ?? fee?.currency ?? "HKD"
@@ -302,8 +347,20 @@ export function StripeTopUpSection({
               className="flex flex-col gap-3 border-t border-divider pt-4"
             >
               <ReceiptRow label="充值金额" pending={quote.isPending}>
-                {quoted && money(quoted.subtotal, quoted.currency)}
+                {quoted && `${money(listPrice, quoted.currency)} (${topUp})`}
               </ReceiptRow>
+              {discounted && (
+                <ReceiptRow
+                  label={`${tierLabel(tier)} 折扣（${rebateText(tier)}）`}
+                  pending={quote.isPending}
+                >
+                  {quoted && vip && (
+                    <span className="text-success-text">
+                      −{money(vip.discount, quoted.currency)}
+                    </span>
+                  )}
+                </ReceiptRow>
+              )}
               <ReceiptRow label="小额服务费" pending={quote.isPending}>
                 {quoted &&
                   (quoted.serviceFee > 0 ? (
