@@ -16,7 +16,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Spinner } from "@/components/ui/spinner"
+import { PendingLabel } from "@/components/pending-label"
 import { useAuthTurnstile } from "@/hooks/use-auth-turnstile"
 
 export default function ForgotPasswordPage() {
@@ -117,8 +117,9 @@ export default function ForgotPasswordPage() {
                 className={AUTH_BUTTON}
                 disabled={pending || !turnstile.ready}
               >
-                {pending && <Spinner data-icon="inline-start" />}
-                {pending ? "正在发送…" : "发送重置链接"}
+                <PendingLabel pending={pending} busy="正在发送…">
+                  发送重置链接
+                </PendingLabel>
               </Button>
             </Field>
           </FieldGroup>

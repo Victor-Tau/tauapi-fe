@@ -8,7 +8,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { Spinner } from "@/components/ui/spinner"
+import { PendingLabel } from "@/components/pending-label"
 import type { ModelApiToken } from "@/api/schemas/keys"
 
 export function DeleteKeyDialog({
@@ -50,8 +50,9 @@ export function DeleteKeyDialog({
             disabled={pending}
             onClick={onConfirm}
           >
-            {pending && <Spinner data-icon="inline-start" />}
-            {pending ? "正在删除…" : "删除密钥"}
+            <PendingLabel pending={pending} busy="正在删除…">
+              删除密钥
+            </PendingLabel>
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

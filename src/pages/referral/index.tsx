@@ -469,10 +469,9 @@ function ListState<T>({
   return (
     <>
       <div
-        className={cn(
-          "transition-opacity duration-200",
-          query.isPlaceholderData && "opacity-60"
-        )}
+        className="refreshing"
+        data-refreshing={query.isPlaceholderData}
+        aria-busy={query.isPlaceholderData || undefined}
       >
         {children(query.data.items, rowsKey)}
       </div>

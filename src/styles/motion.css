@@ -5,82 +5,112 @@
    - presses scale down on a spring; hover pops icons slightly
    Base UI marks entering/leaving popups with [data-starting-style] /
    [data-ending-style] and waits for these transitions before unmounting.
+
+   SwiftUI-style timing: things that appear stretch out (fluid / spring,
+   ~200–240ms), things that leave get out of the way (snappy, ~130–150ms).
+   Things that travel far (sheet, rail) take longer in both directions.
    ========================================================================== */
 
+@theme {
+    /* Layout and size changes: sidebar, sheet, dialog, height expand. */
+    --ease-swift-fluid: cubic-bezier(0.32, 0.72, 0, 1);
+    /* Hover, indicators, presses and every exit. */
+    --ease-swift-snappy: cubic-bezier(0.22, 1, 0.36, 1);
+    /* Popups. Fallback for browsers without linear(); see @supports below. */
+    --ease-swift-spring: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* SwiftUI `.spring(duration: 0.35, bounce: 0.1)`: damping ratio 0.9,
+   ω0 = 2π / 0.35s. The step response is sampled over its 0.36s settle
+   window (peak overshoot ≈ 0.15%, so it reads as a critical spring). The
+   shape does not depend on time, so the CSS duration sets how fast it
+   responds: 360ms is exactly the SwiftUI spring, shorter is stiffer. */
+@supports (transition-timing-function: linear(0, 1)) {
+    :root {
+        --ease-swift-spring: linear(
+            0, 0.0309, 0.1052, 0.2021, 0.3074, 0.4118, 0.5097, 0.598, 0.6753,
+            0.7415, 0.797, 0.8428, 0.88, 0.9097, 0.9332, 0.9515, 0.9655,
+            0.9761, 0.984, 0.9898, 0.9939, 0.9968, 0.9988, 1.0001, 1
+        );
+    }
+}
+
 @layer components {
-    /* ---- Floating popups: menus, selects, popovers, tooltips, toasts ---- */
+    /* ---- Floating popups: menus, selects, popovers, tooltips, toasts ----
+       Base UI's Positioner sets --transform-origin to the side facing the
+       trigger, so the popup grows out of the trigger. */
     .motion-popover {
         transform-origin: var(--transform-origin, 50% 0%);
         transition:
-            opacity 340ms var(--ease-damped-expand),
-            transform 440ms var(--ease-damped-expand),
-            filter 340ms var(--ease-damped-expand);
+            opacity 180ms var(--ease-swift-snappy),
+            transform 240ms var(--ease-swift-spring),
+            filter 180ms var(--ease-swift-snappy);
         will-change: transform, opacity, filter;
     }
     .motion-popover[data-starting-style],
     .motion-popover[data-ending-style] {
         opacity: 0;
-        filter: blur(3px);
-        transform: translate3d(var(--motion-x, 0), var(--motion-y, 0), 0) scale(0.955);
+        filter: blur(2px);
+        transform: translate3d(var(--motion-x, 0), var(--motion-y, 0), 0) scale(0.96);
     }
     .motion-popover[data-ending-style] {
         transition:
-            opacity 240ms var(--ease-damped-collapse),
-            transform 300ms var(--ease-damped-collapse),
-            filter 240ms var(--ease-damped-collapse);
+            opacity 130ms var(--ease-swift-snappy),
+            transform 140ms var(--ease-swift-snappy),
+            filter 130ms var(--ease-swift-snappy);
     }
-    .motion-popover[data-side="bottom"] { --motion-y: -10px; }
-    .motion-popover[data-side="top"] { --motion-y: 14px; }
+    .motion-popover[data-side="bottom"] { --motion-y: -4px; }
+    .motion-popover[data-side="top"] { --motion-y: 4px; }
     .motion-popover[data-side="left"],
-    .motion-popover[data-side="inline-start"] { --motion-x: 10px; }
+    .motion-popover[data-side="inline-start"] { --motion-x: 4px; }
     .motion-popover[data-side="right"],
-    .motion-popover[data-side="inline-end"] { --motion-x: -10px; }
+    .motion-popover[data-side="inline-end"] { --motion-x: -4px; }
 
     /* Tooltips are lighter and quicker. */
     .motion-tooltip {
         transform-origin: var(--transform-origin, 50% 100%);
         transition:
-            opacity 200ms var(--ease-damped-expand),
-            transform 260ms var(--ease-damped-expand),
-            filter 200ms var(--ease-damped-expand);
+            opacity 150ms var(--ease-swift-snappy),
+            transform 200ms var(--ease-swift-spring),
+            filter 150ms var(--ease-swift-snappy);
     }
     .motion-tooltip[data-starting-style],
     .motion-tooltip[data-ending-style] {
         opacity: 0;
         filter: blur(2px);
-        transform: scale(0.94);
+        transform: scale(0.96);
     }
     .motion-tooltip[data-ending-style] {
         transition:
-            opacity 140ms var(--ease-damped-collapse),
-            transform 180ms var(--ease-damped-collapse),
-            filter 140ms var(--ease-damped-collapse);
+            opacity 130ms var(--ease-swift-snappy),
+            transform 130ms var(--ease-swift-snappy),
+            filter 130ms var(--ease-swift-snappy);
     }
 
     /* ---- Modal dialogs ---- */
     .motion-dialog {
         transition:
-            opacity 340ms var(--ease-damped-expand),
-            transform 460ms var(--ease-damped-expand),
-            filter 340ms var(--ease-damped-expand);
+            opacity 200ms var(--ease-swift-fluid),
+            transform 240ms var(--ease-swift-fluid),
+            filter 200ms var(--ease-swift-fluid);
     }
     .motion-dialog[data-starting-style],
     .motion-dialog[data-ending-style] {
         opacity: 0;
-        filter: blur(4px);
-        transform: translate3d(0, 14px, 0) scale(0.955);
+        filter: blur(2px);
+        transform: translate3d(0, 6px, 0) scale(0.96);
     }
     .motion-dialog[data-ending-style] {
         transition:
-            opacity 240ms var(--ease-damped-collapse),
-            transform 300ms var(--ease-damped-collapse),
-            filter 240ms var(--ease-damped-collapse);
+            opacity 150ms var(--ease-swift-snappy),
+            transform 150ms var(--ease-swift-snappy),
+            filter 150ms var(--ease-swift-snappy);
     }
 
     .motion-backdrop {
         transition:
-            opacity 320ms var(--ease-damped-expand),
-            backdrop-filter 320ms var(--ease-damped-expand);
+            opacity 240ms var(--ease-swift-fluid),
+            backdrop-filter 240ms var(--ease-swift-fluid);
     }
     .motion-backdrop[data-starting-style],
     .motion-backdrop[data-ending-style] {
@@ -88,15 +118,15 @@
         backdrop-filter: blur(0);
     }
     .motion-backdrop[data-ending-style] {
-        transition-duration: 240ms;
-        transition-timing-function: var(--ease-damped-collapse);
+        transition-duration: 150ms;
+        transition-timing-function: var(--ease-swift-snappy);
     }
 
-    /* ---- Side sheet (drawer): 460ms in / 380ms out like the sidebar ---- */
+    /* ---- Side sheet (drawer): travels far, so 380ms in / 260ms out ---- */
     .motion-sheet {
         transition:
-            transform 460ms var(--ease-damped-expand),
-            opacity 300ms var(--ease-damped-expand);
+            transform 380ms var(--ease-swift-fluid),
+            opacity 240ms var(--ease-swift-fluid);
     }
     .motion-sheet[data-starting-style],
     .motion-sheet[data-ending-style] {
@@ -105,8 +135,8 @@
     }
     .motion-sheet[data-ending-style] {
         transition:
-            transform 380ms var(--ease-damped-collapse),
-            opacity 380ms var(--ease-damped-collapse);
+            transform 260ms var(--ease-swift-fluid),
+            opacity 260ms var(--ease-swift-fluid);
     }
     .motion-sheet[data-side="right"] { --sheet-from-x: calc(100% + 16px); }
     .motion-sheet[data-side="left"] { --sheet-from-x: calc(-100% - 16px); }
@@ -122,40 +152,79 @@
         grid-template-rows: 0fr;
         opacity: 0;
         transition:
-            grid-template-rows 320ms var(--ease-damped-collapse),
-            opacity 200ms var(--ease-damped-collapse);
+            grid-template-rows 220ms var(--ease-swift-snappy),
+            opacity 150ms var(--ease-swift-snappy);
     }
     .motion-expand[data-open="true"] {
         grid-template-rows: 1fr;
         opacity: 1;
         transition:
-            grid-template-rows 440ms var(--ease-damped-expand),
-            opacity 320ms var(--ease-damped-expand);
+            grid-template-rows 320ms var(--ease-swift-fluid),
+            opacity 240ms var(--ease-swift-fluid);
     }
     .motion-expand > * {
         min-height: 0;
         overflow: hidden;
     }
 
-    /* ---- Segmented control: one pill slides under the selected item ---- */
-    .segment-pill {
+    /* ---- Field errors unfold on mount ----
+       Callers mount <FieldError> when an error appears, which would push
+       the rest of the form down in one frame. Its single row grows from
+       0fr instead; inside a vertical Field the 8px gap (gap-2) is taken
+       back by a negative margin at the start, so it grows too. */
+    [data-slot="field-error"] {
+        display: grid;
+        grid-template-rows: 1fr;
         transition:
-            translate 420ms var(--ease-damped-expand),
-            opacity 200ms ease-out;
+            grid-template-rows 240ms var(--ease-swift-fluid),
+            margin-top 240ms var(--ease-swift-fluid),
+            opacity 200ms var(--ease-swift-fluid),
+            translate 240ms var(--ease-swift-fluid);
+    }
+    [data-slot="field-error"] > * {
+        overflow: hidden;
+    }
+    @starting-style {
+        [data-slot="field-error"] {
+            grid-template-rows: 0fr;
+            opacity: 0;
+            translate: 0 -2px;
+        }
+        [data-slot="field"]:not([data-orientation="horizontal"]) > [data-slot="field-error"] {
+            margin-top: calc(var(--spacing) * -2);
+        }
     }
 
-    /* ---- Press feedback & icon pop ---- */
+    /* ---- Segmented control: one pill slides under the selected item ----
+       Used by every outline ToggleGroup (ui/toggle-group.tsx). Items differ
+       in width, so the pill resizes while it slides. */
+    .segment-pill {
+        transition:
+            translate 340ms var(--ease-swift-snappy),
+            width 340ms var(--ease-swift-snappy),
+            height 340ms var(--ease-swift-snappy),
+            opacity 200ms var(--ease-swift-snappy);
+        will-change: translate, width;
+    }
+
+    /* ---- Press feedback & icon pop ----
+       Pressing settles in fast (snappy, 90ms); letting go springs back
+       (240ms). Only geometry moves: colours keep their own transitions.
+       Small icon-only controls set --press-scale lower so the press is
+       still visible at 24–32px. */
     .press {
         transition:
-            transform 150ms var(--ease-spring-pop),
-            translate 150ms var(--ease-spring-pop),
-            background-color 180ms ease-out,
-            color 180ms ease-out,
-            opacity 150ms ease-out,
-            box-shadow 180ms ease-out;
+            transform 240ms var(--ease-swift-spring),
+            translate 240ms var(--ease-swift-spring),
+            background-color 160ms var(--ease-swift-snappy),
+            color 160ms var(--ease-swift-snappy),
+            opacity 150ms var(--ease-swift-snappy),
+            box-shadow 160ms var(--ease-swift-snappy);
     }
     .press:active:not(:disabled):not([aria-disabled="true"]) {
-        transform: scale(0.96);
+        transform: scale(var(--press-scale, 0.98));
+        transition-duration: 90ms, 90ms, 160ms, 160ms, 150ms, 160ms;
+        transition-timing-function: var(--ease-swift-snappy);
     }
 
     .icon-pop svg {
@@ -182,21 +251,21 @@
 
     .page-view {
         transition:
-            opacity 110ms var(--ease-damped-collapse),
-            translate 110ms var(--ease-damped-collapse),
+            opacity 110ms var(--ease-swift-snappy),
+            translate 110ms var(--ease-swift-snappy),
             display 110ms allow-discrete;
     }
     .page-view[data-leaving="true"] {
         display: none;
         opacity: 0;
-        translate: 0 -6px;
+        translate: 0 -4px;
         pointer-events: none;
     }
     /* Sections of the page (children of its root) rise in one after another.
        Fill "backwards" only: nothing is left on the element afterwards, so no
        stacking context or containing block lingers. */
     .page-view > * > * {
-        animation: page-section-enter 420ms var(--ease-damped-expand) backwards;
+        animation: page-section-enter 360ms var(--ease-swift-fluid) backwards;
     }
     .page-view > * > :nth-child(2) { animation-delay: 35ms; }
     .page-view > * > :nth-child(3) { animation-delay: 70ms; }
@@ -210,7 +279,7 @@
        items rise in with a short stagger (capped, so long pages don't
        drag). Fill "backwards" only, like the page sections above. */
     .swap-in > * {
-        animation: swap-item-enter 380ms var(--ease-damped-expand) backwards;
+        animation: swap-item-enter 340ms var(--ease-swift-fluid) backwards;
     }
     .swap-in > :nth-child(2) { animation-delay: 22ms; }
     .swap-in > :nth-child(3) { animation-delay: 44ms; }
@@ -231,23 +300,95 @@
     /* A single value that changed (page number, group title). */
     .swap-value {
         display: inline-block;
-        animation: swap-value-enter 320ms var(--ease-damped-expand) backwards;
+        animation: swap-value-enter 280ms var(--ease-swift-fluid) backwards;
     }
 
     .route-skeleton {
         opacity: 1;
-        transition: opacity 200ms ease-out 90ms;
+        transition: opacity 180ms var(--ease-swift-snappy) 90ms;
     }
     @starting-style {
         .route-skeleton {
             opacity: 0;
         }
     }
+    /* Leaves quickly while the page's sections rise 4px underneath it, so
+       the two overlap for a moment instead of swapping in one frame. */
     .route-skeleton[data-leaving="true"] {
         opacity: 0;
         pointer-events: none;
         /* Keep in sync with SKELETON_FADE_MS in layouts/app-layout.tsx. */
-        transition: opacity 200ms ease-in;
+        transition: opacity 150ms var(--ease-swift-snappy);
+    }
+
+    /* ---- Refreshing: old content stays while the next version loads ----
+       Queries keep the previous data on screen (keepPreviousData) when a
+       filter, period or page changes, so the layout never collapses. This
+       marks that content as loading: a veil in the surface colour with the
+       skeletons' shimmer beam sweeping across it, and a spinner. It only
+       appears after 150ms, so responses that come back sooner never flash
+       it. Set --refreshing-veil to the surface colour off cards. */
+    .refreshing {
+        position: relative;
+    }
+    .refreshing::before,
+    .refreshing::after {
+        content: "";
+        position: absolute;
+        pointer-events: none;
+        opacity: 0;
+        visibility: hidden;
+        transition:
+            opacity 150ms var(--ease-swift-snappy),
+            visibility 0ms linear 150ms;
+    }
+    .refreshing::before {
+        inset: 0;
+        z-index: 2;
+        border-radius: inherit;
+        background-color: color-mix(in oklab, var(--refreshing-veil, var(--card)) 55%, transparent);
+        background-image: linear-gradient(
+            90deg,
+            transparent 0%,
+            var(--shimmer-edge) 25%,
+            var(--shimmer-core) 50%,
+            var(--shimmer-edge) 75%,
+            transparent 100%
+        );
+        background-size: 100vw 100%;
+        background-repeat: no-repeat;
+        background-attachment: fixed;
+    }
+    /* Centred, but never further down than a short table's middle. */
+    .refreshing::after {
+        z-index: 3;
+        top: clamp(12px, 50%, 140px);
+        left: 50%;
+        width: 22px;
+        height: 22px;
+        margin: -11px 0 0 -11px;
+        border-radius: 9999px;
+        border: 2px solid color-mix(in oklab, var(--foreground) 14%, transparent);
+        border-top-color: var(--muted-foreground);
+    }
+    .refreshing[data-refreshing="true"]::before,
+    .refreshing[data-refreshing="true"]::after {
+        opacity: 1;
+        visibility: visible;
+        transition:
+            opacity 200ms var(--ease-swift-fluid) 150ms,
+            visibility 0ms linear 150ms;
+    }
+    .refreshing[data-refreshing="true"]::before {
+        animation: skeleton-sweep 1500ms linear infinite;
+    }
+    .refreshing[data-refreshing="true"]::after {
+        animation: refreshing-spin 800ms linear infinite;
+    }
+
+    /* A single figure (KPI value) that is being recomputed: it breathes. */
+    .refreshing-value[data-refreshing="true"] {
+        animation: refreshing-pulse 1200ms ease-in-out 150ms infinite;
     }
 
     /* ---- Skeleton: static neutral blocks + one shared shimmer beam ----
@@ -279,17 +420,25 @@
     to { background-position: 100vw 0; }
 }
 
+@keyframes refreshing-spin {
+    to { rotate: 360deg; }
+}
+
+@keyframes refreshing-pulse {
+    50% { opacity: 0.35; }
+}
+
 @keyframes page-section-enter {
     from {
         opacity: 0;
-        translate: 0 10px;
+        translate: 0 4px;
     }
 }
 
 @keyframes swap-item-enter {
     from {
         opacity: 0;
-        translate: 0 8px;
+        translate: 0 6px;
     }
 }
 

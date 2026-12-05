@@ -28,7 +28,7 @@ import {
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Spinner } from "@/components/ui/spinner"
+import { PendingLabel } from "@/components/pending-label"
 import { PASSWORD_RULES, passwordMeetsPolicy } from "@/domain/password-policy"
 import { cn } from "@/lib/utils"
 import { securityQueries } from "@/queries/security"
@@ -242,8 +242,9 @@ function ChangePasswordForm({ onDone }: { onDone: () => void }) {
           取消
         </DialogClose>
         <Button type="submit" disabled={pending}>
-          {pending && <Spinner data-icon="inline-start" />}
-          {pending ? "正在更新…" : "更新密码"}
+          <PendingLabel pending={pending} busy="正在更新…">
+            更新密码
+          </PendingLabel>
         </Button>
       </DialogFooter>
     </form>

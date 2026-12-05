@@ -36,7 +36,7 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group"
-import { Spinner } from "@/components/ui/spinner"
+import { PendingLabel } from "@/components/pending-label"
 import { useAuth } from "@/hooks/use-auth"
 import { useAuthTurnstile } from "@/hooks/use-auth-turnstile"
 
@@ -176,8 +176,9 @@ export default function LoginPage() {
                 className={AUTH_BUTTON}
                 disabled={pending}
               >
-                {pending && <Spinner data-icon="inline-start" />}
-                {pending ? "正在验证…" : "验证并登录"}
+                <PendingLabel pending={pending} busy="正在验证…">
+                  验证并登录
+                </PendingLabel>
               </Button>
               <Button
                 type="button"
@@ -284,17 +285,13 @@ export default function LoginPage() {
                 className={AUTH_BUTTON}
                 disabled={pending || restoring || !turnstile.ready}
               >
-                {pending || restoring ? (
-                  <Spinner data-icon="inline-start" />
-                ) : null}
-                {pending
-                  ? "正在登录…"
-                  : restoring
-                    ? "正在恢复会话…"
-                    : "登录控制台"}
-                {!pending && !restoring && (
+                <PendingLabel
+                  pending={pending || restoring}
+                  busy={pending ? "正在登录…" : "正在恢复会话…"}
+                >
+                  登录控制台
                   <ArrowRightIcon data-icon="inline-end" />
-                )}
+                </PendingLabel>
               </Button>
             </Field>
           </FieldGroup>

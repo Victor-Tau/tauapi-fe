@@ -8,7 +8,7 @@ import { errorMessage } from "@/api/errors"
 import { AUTH_BUTTON, AUTH_LINK, AuthShell } from "@/components/auth-shell"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { Spinner } from "@/components/ui/spinner"
+import { PendingLabel } from "@/components/pending-label"
 import { copyText } from "@/utils/clipboard"
 
 /**
@@ -107,8 +107,9 @@ export default function ResetPasswordPage() {
               disabled={pending || !email || !token}
               onClick={() => void confirm()}
             >
-              {pending && <Spinner data-icon="inline-start" />}
-              {pending ? "正在重置…" : "确认重置密码"}
+              <PendingLabel pending={pending} busy="正在重置…">
+                确认重置密码
+              </PendingLabel>
             </Button>
           </>
         )}

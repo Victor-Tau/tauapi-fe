@@ -28,7 +28,7 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group"
-import { Spinner } from "@/components/ui/spinner"
+import { PendingLabel } from "@/components/pending-label"
 import { useAuthTurnstile } from "@/hooks/use-auth-turnstile"
 import { PASSWORD_RULES, passwordMeetsPolicy } from "@/domain/password-policy"
 import { cn } from "@/lib/utils"
@@ -317,8 +317,14 @@ export default function RegisterPage() {
                   onClick={() => void sendCode()}
                   disabled={!canSubmit || cooldown > 0}
                 >
-                  {sending && <Spinner />}
-                  {cooldown > 0 ? `${cooldown} 秒后重发` : "发送验证码"}
+                  {/* Reserves the widest countdown, so the input beside it
+                      does not resize when the countdown starts or drops a digit. */}
+                  <PendingLabel
+                    pending={sending}
+                    reserve={`${RESEND_SECONDS} 秒后重发`}
+                  >
+                    {cooldown > 0 ? `${cooldown} 秒后重发` : "发送验证码"}
+                  </PendingLabel>
                 </InputGroupButton>
               </InputGroupAddon>
             </InputGroup>
@@ -462,8 +468,9 @@ export default function RegisterPage() {
               className={AUTH_BUTTON}
               disabled={!canSubmit}
             >
-              {pending && <Spinner data-icon="inline-start" />}
-              {pending ? "正在注册…" : "注册"}
+              <PendingLabel pending={pending} busy="正在注册…">
+                注册
+              </PendingLabel>
             </Button>
           </Field>
         </FieldGroup>

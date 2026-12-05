@@ -36,7 +36,7 @@ import {
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Spinner } from "@/components/ui/spinner"
+import { PendingLabel } from "@/components/pending-label"
 import { securityQueries } from "@/queries/security"
 
 import { useVerificationMode } from "./use-verification-mode"
@@ -249,12 +249,9 @@ function VerifyStep({
           variant={action === "disable" ? "destructive" : "default"}
           disabled={pending}
         >
-          {pending && <Spinner data-icon="inline-start" />}
-          {pending
-            ? "正在验证…"
-            : action === "disable"
-              ? "关闭两步验证"
-              : "继续"}
+          <PendingLabel pending={pending} busy="正在验证…">
+            {action === "disable" ? "关闭两步验证" : "继续"}
+          </PendingLabel>
         </Button>
       </DialogFooter>
     </form>
@@ -362,8 +359,9 @@ function EnrolStep({
           取消
         </DialogClose>
         <Button type="submit" disabled={pending}>
-          {pending && <Spinner data-icon="inline-start" />}
-          {pending ? "正在启用…" : "确认启用"}
+          <PendingLabel pending={pending} busy="正在启用…">
+            确认启用
+          </PendingLabel>
         </Button>
       </DialogFooter>
     </form>
@@ -373,7 +371,7 @@ function EnrolStep({
 function BackupCodes({ codes }: { codes: string[] }) {
   return (
     <div className="flex flex-col gap-2">
-      <ul className="grid grid-cols-2 gap-1.5 rounded-xl bg-row-alt p-3 font-mono text-sm tabular-nums">
+      <ul className="grid grid-cols-2 gap-1.5 rounded-md bg-row-alt p-3 font-mono text-sm tabular-nums">
         {codes.map((code) => (
           <li key={code} className="text-center">
             {code}

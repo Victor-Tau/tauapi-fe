@@ -212,6 +212,8 @@ function FieldError({
     return null
   }
 
+  // The inner wrapper is the single grid row that motion.css unfolds from
+  // 0fr on mount, so the form below slides down instead of jumping.
   return (
     <div
       role="alert"
@@ -219,7 +221,7 @@ function FieldError({
       className={cn("text-sm font-normal text-destructive", className)}
       {...props}
     >
-      {content}
+      <div className="min-h-0">{content}</div>
     </div>
   )
 }

@@ -14,7 +14,7 @@ import {
   PopoverDescription,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import { Spinner } from "@/components/ui/spinner"
+import { PendingLabel } from "@/components/pending-label"
 import type { SelfProfile } from "@/api/schemas/user"
 import { userQueries } from "@/queries/user"
 
@@ -125,8 +125,7 @@ function DisplayNameForm({
           type="submit"
           disabled={pending || Boolean(invalid) || trimmed === initial}
         >
-          {pending && <Spinner data-icon="inline-start" />}
-          保存
+          <PendingLabel pending={pending}>保存</PendingLabel>
         </Button>
       </div>
     </form>

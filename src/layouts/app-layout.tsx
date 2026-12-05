@@ -11,8 +11,8 @@ import { SidebarProvider } from "@/components/ui/sidebar"
 import { useTargetPath } from "@/lib/route-target"
 import { userQueries } from "@/queries/user"
 
-/** Matches the skeleton's fade-out in styles/motion.css (.route-skeleton). */
-const SKELETON_FADE_MS = 220
+/** Skeleton fade-out (150ms in styles/motion.css .route-skeleton) plus one frame. */
+const SKELETON_FADE_MS = 170
 
 export function AppLayout() {
   const self = useQuery(userQueries.self())

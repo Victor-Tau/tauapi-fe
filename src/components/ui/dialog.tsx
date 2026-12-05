@@ -67,7 +67,8 @@ function DialogContent({
             render={
               <Button
                 variant="ghost"
-                className="absolute top-4 right-4 text-muted-foreground hover:text-foreground"
+                // Concentric with the R30 surface: 30 − 16px inset = r14.
+                className="absolute top-4 right-4 rounded-xl text-muted-foreground hover:text-foreground"
                 size="icon-sm"
               />
             }

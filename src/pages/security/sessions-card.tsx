@@ -39,7 +39,7 @@ import {
 } from "@/components/ui/empty"
 import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Spinner } from "@/components/ui/spinner"
+import { PendingLabel } from "@/components/pending-label"
 import { useAuth } from "@/hooks/use-auth"
 import type { LoginSession } from "@/api/schemas/security"
 import { formatUnixSeconds } from "@/utils/format"
@@ -259,8 +259,9 @@ export function SessionsCard({
               disabled={pending}
               onClick={() => void confirm()}
             >
-              {pending && <Spinner data-icon="inline-start" />}
-              {pending ? "正在退出…" : "退出登录"}
+              <PendingLabel pending={pending} busy="正在退出…">
+                退出登录
+              </PendingLabel>
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

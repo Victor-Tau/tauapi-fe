@@ -24,7 +24,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { Spinner } from "@/components/ui/spinner"
+import { PendingLabel } from "@/components/pending-label"
 import { cn } from "@/lib/utils"
 import type { PebbleConfig, SelfProfile } from "@/api/schemas/user"
 import { frameBadge } from "@/domain/vip"
@@ -210,16 +210,14 @@ function EditorForm({
           onClick={() => void submit(null)}
           title={isDefault ? "当前已是默认头像" : undefined}
         >
-          {pending === "reset" && <Spinner data-icon="inline-start" />}
-          恢复默认
+          <PendingLabel pending={pending === "reset"}>恢复默认</PendingLabel>
         </Button>
         <Button
           type="button"
           disabled={pending !== null || unchanged}
           onClick={() => void submit(draft)}
         >
-          {pending === "save" && <Spinner data-icon="inline-start" />}
-          保存
+          <PendingLabel pending={pending === "save"}>保存</PendingLabel>
         </Button>
       </DialogFooter>
     </>

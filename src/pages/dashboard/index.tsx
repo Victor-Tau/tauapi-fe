@@ -253,11 +253,9 @@ export default function DashboardPage() {
             </CardAction>
           </CardHeader>
           <CardContent
-            className={
-              trend.isPlaceholderData
-                ? "flex flex-col gap-5 opacity-60 transition-opacity"
-                : "flex flex-col gap-5 transition-opacity"
-            }
+            className="refreshing flex flex-col gap-5"
+            data-refreshing={trend.isPlaceholderData}
+            aria-busy={trend.isPlaceholderData || undefined}
           >
             <TokenTrendSummary trend={trend.data} loading={trend.isPending} />
             <TokenTrendChart trend={trend.data} loading={trend.isPending} />

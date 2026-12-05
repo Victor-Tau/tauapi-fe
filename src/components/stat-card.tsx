@@ -67,6 +67,7 @@ export function IconStatCard({
   value,
   caption,
   loading = false,
+  refreshing = false,
 }: {
   icon: React.ComponentType<{ className?: string }>
   tone: keyof typeof ICON_TONE
@@ -74,12 +75,15 @@ export function IconStatCard({
   value: ReactNode
   caption?: ReactNode
   loading?: boolean
+  /** The figure shown is the previous one while the next is computed. */
+  refreshing?: boolean
 }) {
   return (
     <Card className="flex-row items-start gap-4 px-5 py-5">
+      {/* Corner tile: R30 card − 20px padding = r10. */}
       <span
         aria-hidden="true"
-        className={`flex size-11 shrink-0 items-center justify-center rounded-xl ${ICON_TONE[tone]}`}
+        className={`flex size-11 shrink-0 items-center justify-center rounded-md ${ICON_TONE[tone]}`}
       >
         <Icon className="size-5" />
       </span>
@@ -88,7 +92,11 @@ export function IconStatCard({
         {loading ? (
           <Skeleton className="my-0.5 h-7 w-28 rounded-lg bg-sk-strong" />
         ) : (
-          <span className="truncate font-mono text-2xl leading-tight font-bold tracking-[-0.3px] tabular-nums">
+          <span
+            className="refreshing-value truncate font-mono text-2xl leading-tight font-bold tracking-[-0.3px] tabular-nums"
+            data-refreshing={refreshing}
+            aria-busy={refreshing || undefined}
+          >
             {value}
           </span>
         )}

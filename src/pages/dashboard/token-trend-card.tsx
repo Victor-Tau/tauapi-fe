@@ -91,7 +91,7 @@ export function TokenTrendSummary({
 
   return (
     // Doubles as the legend: each figure carries its series dot.
-    <dl className="grid gap-4 rounded-xl bg-row-alt px-5 py-4 sm:grid-cols-3">
+    <dl className="grid gap-4 rounded-md bg-row-alt px-5 py-4 sm:grid-cols-3">
       {(Object.keys(SERIES) as (keyof typeof SERIES)[]).map((key) => (
         <div key={key} className="flex min-w-0 gap-2.5">
           <span

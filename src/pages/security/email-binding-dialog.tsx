@@ -32,7 +32,7 @@ import {
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Spinner } from "@/components/ui/spinner"
+import { PendingLabel } from "@/components/pending-label"
 import { userQueries } from "@/queries/user"
 
 import { useVerificationMode } from "./use-verification-mode"
@@ -235,8 +235,9 @@ function AddressStep({
           取消
         </DialogClose>
         <Button type="submit" disabled={pending}>
-          {pending && <Spinner data-icon="inline-start" />}
-          {pending ? "正在发送…" : "发送验证码"}
+          <PendingLabel pending={pending} busy="正在发送…">
+            发送验证码
+          </PendingLabel>
         </Button>
       </DialogFooter>
     </form>
@@ -384,8 +385,9 @@ function CodeStep({
               : "重新发送验证码"}
         </Button>
         <Button type="submit" disabled={pending}>
-          {pending && <Spinner data-icon="inline-start" />}
-          {pending ? "正在验证…" : "完成绑定"}
+          <PendingLabel pending={pending} busy="正在验证…">
+            完成绑定
+          </PendingLabel>
         </Button>
       </DialogFooter>
     </form>

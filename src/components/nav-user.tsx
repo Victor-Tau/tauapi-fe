@@ -138,7 +138,7 @@ export function NavUser({ onNavigate }: { onNavigate: () => void }) {
             <AvatarFallback>{initial}</AvatarFallback>
           </Avatar>
         )}
-        <span className="fade-item grid min-w-0 flex-1 leading-snug">
+        <span className="fade-item rail-user-text grid min-w-0 leading-snug">
           <span className="truncate text-sm font-medium">{name}</span>
           {badges}
         </span>

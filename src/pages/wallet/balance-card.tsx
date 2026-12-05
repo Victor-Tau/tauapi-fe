@@ -146,66 +146,67 @@ export function BalanceCard({
           </div>
         ) : logs.data.items.length ? (
           <>
-            <Table
-              className={cn(
-                "whitespace-nowrap transition-opacity duration-200",
-                logs.isPlaceholderData && "opacity-60"
-              )}
+            <div
+              className="refreshing"
+              data-refreshing={logs.isPlaceholderData}
+              aria-busy={logs.isPlaceholderData || undefined}
             >
-              <TableHeader>
-                <TableRow>
-                  <TableHead>时间</TableHead>
-                  <TableHead>类型</TableHead>
-                  <TableHead>说明</TableHead>
-                  <TableHead className="text-right">余额变化</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody key={rowsKey} className="swap-in">
-                {!rows.length && (
-                  <TableRow className="border-0">
-                    <TableCell
-                      colSpan={4}
-                      className="py-6 text-center text-muted-foreground"
-                    >
-                      本页没有余额变化记录
-                    </TableCell>
+              <Table className="whitespace-nowrap">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>时间</TableHead>
+                    <TableHead>类型</TableHead>
+                    <TableHead>说明</TableHead>
+                    <TableHead className="text-right">余额变化</TableHead>
                   </TableRow>
-                )}
-                {rows.map((log) => {
-                  const entry = balanceEntry(log, config)
-                  return (
-                    <TableRow key={log.id} className="border-0 even:bg-row-alt">
-                      <TableCell className="py-3 text-muted-foreground tabular-nums">
-                        {formatUnixSeconds(log.created_at)}
-                      </TableCell>
-                      <TableCell className="py-3">
-                        <Badge variant="neutral">
-                          {balanceTypeLabel(log.type)}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="max-w-[28rem] py-3">
-                        <div className="flex min-w-0 flex-col">
-                          <span className="truncate">{entry.title}</span>
-                          {entry.detail && (
-                            <span className="truncate text-xs text-muted-foreground">
-                              {entry.detail}
-                            </span>
-                          )}
-                        </div>
-                      </TableCell>
+                </TableHeader>
+                <TableBody key={rowsKey} className="swap-in">
+                  {!rows.length && (
+                    <TableRow className="border-0">
                       <TableCell
-                        className={cn(
-                          "py-3 text-right font-medium tabular-nums",
-                          !entry.change && "text-muted-foreground"
-                        )}
+                        colSpan={4}
+                        className="py-6 text-center text-muted-foreground"
                       >
-                        {signed(entry.change, config)}
+                        本页没有余额变化记录
                       </TableCell>
                     </TableRow>
-                  )
-                })}
-              </TableBody>
-            </Table>
+                  )}
+                  {rows.map((log) => {
+                    const entry = balanceEntry(log, config)
+                    return (
+                      <TableRow key={log.id} className="border-0 even:bg-row-alt">
+                        <TableCell className="py-3 text-muted-foreground tabular-nums">
+                          {formatUnixSeconds(log.created_at)}
+                        </TableCell>
+                        <TableCell className="py-3">
+                          <Badge variant="neutral">
+                            {balanceTypeLabel(log.type)}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="max-w-[28rem] py-3">
+                          <div className="flex min-w-0 flex-col">
+                            <span className="truncate">{entry.title}</span>
+                            {entry.detail && (
+                              <span className="truncate text-xs text-muted-foreground">
+                                {entry.detail}
+                              </span>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell
+                          className={cn(
+                            "py-3 text-right font-medium tabular-nums",
+                            !entry.change && "text-muted-foreground"
+                          )}
+                        >
+                          {signed(entry.change, config)}
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })}
+                </TableBody>
+              </Table>
+            </div>
             <DataPagination
               summary={`共 ${formatNumber(total)} 条`}
               page={page}

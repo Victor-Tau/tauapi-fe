@@ -18,8 +18,6 @@ import {
 import { useSearchParams } from "react-router"
 import { toast } from "sonner"
 
-import { cn } from "cn"
-
 import {
   deleteKey,
   getKey,
@@ -304,99 +302,100 @@ export default function KeysPage() {
               ))}
             </div>
           ) : items.length ? (
-            <Table
-              className={cn(
-                "transition-opacity duration-200",
-                keys.isPlaceholderData && "opacity-60"
-              )}
+            <div
+              className="refreshing"
+              data-refreshing={keys.isPlaceholderData}
+              aria-busy={keys.isPlaceholderData || undefined}
             >
-              <TableHeader>
-                <TableRow>
-                  <TableHead>名称</TableHead>
-                  <TableHead>密钥</TableHead>
-                  <TableHead>分组</TableHead>
-                  <TableHead>状态</TableHead>
-                  <TableHead className="text-right">剩余额度</TableHead>
-                  <TableHead className="text-right">最近使用</TableHead>
-                  <TableHead className="w-16 text-right">操作</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody key={rowsKey} className="swap-in">
-                {items.map((token) => {
-                  const status = keyStatus(token.status)
-                  const style = STATUS_STYLE[status.tone]
-                  const busy = busyId === token.id
-                  return (
-                    <TableRow key={token.id} aria-busy={busy || undefined}>
-                      <TableCell className="font-medium">
-                        {token.name}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-1">
-                          <span className="font-mono text-sm">
-                            {token.key ?? "sk-••••••••"}
-                          </span>
-                          <CopyButton
-                            variant="ghost"
-                            size="icon-sm"
-                            className="text-muted-foreground"
-                            disabled={busy}
-                            text={() => fetchKey(token)}
-                            what="密钥"
-                            // The browser can refuse after the network round trip; let the user copy by hand.
-                            onFail={(key) =>
-                              setSecret({ name: token.name, key })
-                            }
-                            aria-label={`复制密钥 ${token.name}`}
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>名称</TableHead>
+                    <TableHead>密钥</TableHead>
+                    <TableHead>分组</TableHead>
+                    <TableHead>状态</TableHead>
+                    <TableHead className="text-right">剩余额度</TableHead>
+                    <TableHead className="text-right">最近使用</TableHead>
+                    <TableHead className="w-16 text-right">操作</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody key={rowsKey} className="swap-in">
+                  {items.map((token) => {
+                    const status = keyStatus(token.status)
+                    const style = STATUS_STYLE[status.tone]
+                    const busy = busyId === token.id
+                    return (
+                      <TableRow key={token.id} aria-busy={busy || undefined}>
+                        <TableCell className="font-medium">
+                          {token.name}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-1">
+                            <span className="font-mono text-sm">
+                              {token.key ?? "sk-••••••••"}
+                            </span>
+                            <CopyButton
+                              variant="ghost"
+                              size="icon-sm"
+                              className="text-muted-foreground"
+                              disabled={busy}
+                              text={() => fetchKey(token)}
+                              what="密钥"
+                              // The browser can refuse after the network round trip; let the user copy by hand.
+                              onFail={(key) =>
+                                setSecret({ name: token.name, key })
+                              }
+                              aria-label={`复制密钥 ${token.name}`}
+                            />
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <GroupSelect
+                            token={token}
+                            groups={groups.data}
+                            icons={groupIcons}
+                            disabled={busy || !canEditKey(token)}
+                            onChange={(group) => regroup.mutate({ token, group })}
                           />
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <GroupSelect
-                          token={token}
-                          groups={groups.data}
-                          icons={groupIcons}
-                          disabled={busy || !canEditKey(token)}
-                          onChange={(group) => regroup.mutate({ token, group })}
-                        />
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={style.variant}>
-                          <style.icon data-icon="inline-start" />
-                          {status.label}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <span className="tabular-nums">
-                          {token.unlimited_quota === undefined
-                            ? "未提供"
-                            : token.unlimited_quota
-                              ? "无限额"
-                              : formatQuota(token.remain_quota, site.data)}
-                        </span>
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {token.accessed_time === 0
-                          ? "尚未使用"
-                          : formatUnixSeconds(token.accessed_time)}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <KeyActions
-                          token={token}
-                          busy={busy}
-                          onReveal={() => void reveal(token)}
-                          onEdit={() => void edit(token)}
-                          onToggle={() => toggle.mutate(token)}
-                          onDelete={() =>
-                            setDeleting({ value: token, open: true })
-                          }
-                        />
-                      </TableCell>
-                    </TableRow>
-                  )
-                })}
-              </TableBody>
-            </Table>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={style.variant}>
+                            <style.icon data-icon="inline-start" />
+                            {status.label}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <span className="tabular-nums">
+                            {token.unlimited_quota === undefined
+                              ? "未提供"
+                              : token.unlimited_quota
+                                ? "无限额"
+                                : formatQuota(token.remain_quota, site.data)}
+                          </span>
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {token.accessed_time === 0
+                            ? "尚未使用"
+                            : formatUnixSeconds(token.accessed_time)}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <KeyActions
+                            token={token}
+                            busy={busy}
+                            onReveal={() => void reveal(token)}
+                            onEdit={() => void edit(token)}
+                            onToggle={() => toggle.mutate(token)}
+                            onDelete={() =>
+                              setDeleting({ value: token, open: true })
+                            }
+                          />
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })}
+                </TableBody>
+              </Table>
+            </div>
           ) : keys.isSuccess ? (
             <Empty>
               <EmptyHeader>

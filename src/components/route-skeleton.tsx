@@ -81,7 +81,7 @@ function IconStatSkeletons() {
     <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
       {Array.from({ length: 4 }, (_, index) => (
         <Card key={index} className="flex-row items-start gap-4 px-5 py-5">
-          <Skeleton className="size-11 shrink-0 rounded-xl" />
+          <Skeleton className="size-11 shrink-0 rounded-md" />
           <div className="flex flex-col gap-2">
             <Skeleton className="h-4 w-20 rounded-md bg-sk-soft" />
             <Skeleton className="h-7 w-28 rounded-lg bg-sk-strong" />

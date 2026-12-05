@@ -47,7 +47,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Spinner } from "@/components/ui/spinner"
+import { PendingLabel } from "@/components/pending-label"
 import { Textarea } from "@/components/ui/textarea"
 import { GroupIcon, useGroupVendorIcons } from "@/components/group-icon"
 import { keyFormSchema } from "@/domain/key-form-schema"
@@ -416,8 +416,9 @@ function KeyForm({
       <DialogFooter>
         <DialogClose render={<Button variant="outline" />}>取消</DialogClose>
         <Button type="submit" form="key-form" disabled={!canSubmit}>
-          {save.isPending && <Spinner data-icon="inline-start" />}
-          {save.isPending ? "正在保存…" : token ? "保存更改" : "创建密钥"}
+          <PendingLabel pending={save.isPending} busy="正在保存…">
+            {token ? "保存更改" : "创建密钥"}
+          </PendingLabel>
         </Button>
       </DialogFooter>
     </>

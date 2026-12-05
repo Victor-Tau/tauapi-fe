@@ -22,7 +22,7 @@ import {
 import { Field, FieldDescription, FieldError } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Spinner } from "@/components/ui/spinner"
+import { PendingLabel } from "@/components/pending-label"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import type { SiteStatus } from "@/api/schemas/site"
 import { formatQuota } from "@/utils/format"
@@ -341,7 +341,7 @@ export function StripeTopUpSection({
           </DialogHeader>
 
           {/* Receipt: the credited balance up top, line items below. */}
-          <div className="rounded-2xl bg-(--control-bg) p-5">
+          <div className="rounded-md bg-(--control-bg) p-5">
             <div className="flex flex-col items-center gap-1.5 pb-4 text-center">
               <span className="text-xs text-muted-foreground">到账额度</span>
               <span
@@ -435,16 +435,12 @@ export function StripeTopUpSection({
               disabled={!quote.isSuccess || checkout.isPending}
               onClick={() => checkout.mutate(amount)}
             >
-              {checkout.isPending ? (
-                <Spinner data-icon="inline-start" />
-              ) : (
+              <PendingLabel pending={checkout.isPending} busy="正在创建订单…">
                 <LockIcon data-icon="inline-start" />
-              )}
-              {checkout.isPending
-                ? "正在创建订单…"
-                : quoted
+                {quoted
                   ? `支付 ${money(quoted.total, quoted.currency)}`
                   : "确认支付"}
+              </PendingLabel>
             </Button>
           )}
         </DialogContent>
@@ -466,13 +462,11 @@ function SegmentedAmounts({
   value: string
   onChange: (value: string) => void
 }) {
-  const index = options.indexOf(value)
-
   return (
     <ToggleGroup
       aria-label="充值金额"
       variant="outline"
-      className="relative grid w-full rounded-lg data-[variant=outline]:gap-0"
+      className="grid w-full rounded-lg data-[variant=outline]:gap-0"
       style={{
         gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))`,
       }}
@@ -482,20 +476,11 @@ function SegmentedAmounts({
         if (next[0] !== undefined) onChange(next[0])
       }}
     >
-      <span
-        aria-hidden
-        className="segment-pill pointer-events-none absolute inset-y-1 left-1 rounded-sm bg-popover shadow-[0_2px_6px_rgba(0,0,0,0.08),0_1px_1px_rgba(0,0,0,0.04)] dark:bg-[color-mix(in_oklab,var(--control-bg),white_10%)] dark:shadow-none"
-        style={{
-          width: `calc((100% - 8px) / ${options.length})`,
-          translate: `${Math.max(index, 0) * 100}% 0`,
-          opacity: index < 0 ? 0 : 1,
-        }}
-      />
       {options.map((option) => (
         <ToggleGroupItem
           key={option}
           value={option}
-          className="relative z-10 w-full tabular-nums data-pressed:animate-none data-pressed:bg-transparent"
+          className="w-full tabular-nums"
         >
           {option === OTHER ? "其他金额" : option}
         </ToggleGroupItem>

@@ -223,14 +223,17 @@ function AllGrowthRecords({ windowDays }: { windowDays: number }) {
         </p>
       ) : (
         <div className="flex min-h-0 flex-col gap-3">
-          <GrowthRecordList
-            key={rowsKey}
-            records={records.items}
-            className={cn(
-              "swap-in swap-fade -mx-5 min-h-0 overflow-y-auto px-5 transition-opacity duration-200",
-              growth.isPlaceholderData && "opacity-60"
-            )}
-          />
+          <div
+            className="refreshing flex min-h-0 flex-col [--refreshing-veil:var(--popover)]"
+            data-refreshing={growth.isPlaceholderData}
+            aria-busy={growth.isPlaceholderData || undefined}
+          >
+            <GrowthRecordList
+              key={rowsKey}
+              records={records.items}
+              className="swap-in swap-fade -mx-5 min-h-0 overflow-y-auto px-5"
+            />
+          </div>
           {records.total > DIALOG_PAGE_SIZE && (
             <DataPagination
               summary={`共 ${records.total} 条`}

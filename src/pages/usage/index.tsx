@@ -22,7 +22,6 @@ import {
   Card,
   CardAction,
   CardContent,
-  CardDescription,
   CardFooter,
   CardHeader,
   CardTitle,
@@ -293,6 +292,7 @@ export default function UsagePage() {
             value={formatQuota(stat.data?.quota, config)}
             caption={period}
             loading={stat.isPending}
+            refreshing={stat.isPlaceholderData}
           />
           <IconStatCard
             icon={ActivityIcon}
@@ -303,6 +303,7 @@ export default function UsagePage() {
             }
             caption={period}
             loading={totals.isPending}
+            refreshing={totals.isPlaceholderData}
           />
           <IconStatCard
             icon={FileTextIcon}
@@ -317,6 +318,7 @@ export default function UsagePage() {
                 : undefined
             }
             loading={totals.isPending}
+            refreshing={totals.isPlaceholderData}
           />
           <IconStatCard
             icon={DatabaseIcon}
@@ -329,6 +331,7 @@ export default function UsagePage() {
                 : "缓存读取命中"
             }
             loading={totals.isPending}
+            refreshing={totals.isPlaceholderData}
           />
         </div>
       </div>
@@ -336,11 +339,6 @@ export default function UsagePage() {
       <Card>
         <CardHeader>
           <CardTitle>调用明细</CardTitle>
-          {failedView && (
-            <CardDescription>
-              失败按每次尝试记录：自动重试后成功的请求，其失败的尝试也会出现在这里。
-            </CardDescription>
-          )}
           <CardAction>
             <ToggleGroup
               variant="outline"
@@ -474,65 +472,66 @@ export default function UsagePage() {
               ))}
             </div>
           ) : logs.data?.items.length ? (
-            <Table
-              className={cn(
-                "whitespace-nowrap transition-opacity duration-200",
-                logs.isPlaceholderData && "opacity-60"
-              )}
+            <div
+              className="refreshing"
+              data-refreshing={logs.isPlaceholderData}
+              aria-busy={logs.isPlaceholderData || undefined}
             >
-              <TableHeader>
-                <TableRow>
-                  {columns.map((column) => (
-                    <TableHead
-                      key={column.id}
-                      className={cn(column.align === "right" && "text-right")}
-                    >
-                      {column.label}
-                    </TableHead>
-                  ))}
-                  {/* Pinned: the table scrolls sideways when many fields
-                      are shown, the detail button stays reachable. */}
-                  <TableHead className="sticky right-0 w-12 bg-card text-center shadow-[-12px_0_12px_-12px_var(--border)]">
-                    操作
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody key={rowsKey} className="swap-in">
-                {logs.data.items.map((log) => (
-                  <TableRow
-                    key={log.id}
-                    className="group/row border-0 even:bg-row-alt"
-                  >
+              <Table className="whitespace-nowrap">
+                <TableHeader>
+                  <TableRow>
                     {columns.map((column) => (
-                      <TableCell
+                      <TableHead
                         key={column.id}
-                        className={cn(
-                          "py-3",
-                          column.align === "right" && "text-right"
-                        )}
+                        className={cn(column.align === "right" && "text-right")}
                       >
-                        {column.cell(log, context)}
-                      </TableCell>
+                        {column.label}
+                      </TableHead>
                     ))}
-                    <TableCell className="sticky right-0 bg-card py-3 text-center shadow-[-12px_0_12px_-12px_var(--border)]">
-                      {/* The pinned cell is opaque; these layers repeat the
-                          row's zebra tint and hover tint on top of it. */}
-                      <span
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 group-even/row:bg-row-alt"
-                      />
-                      <span
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 transition-colors duration-150 group-hover/row:bg-nav-hover"
-                      />
-                      <span className="relative">
-                        <ViewButton log={log} onView={context.onView} />
-                      </span>
-                    </TableCell>
+                    {/* Pinned: the table scrolls sideways when many fields
+                        are shown, the detail button stays reachable. */}
+                    <TableHead className="sticky right-0 w-12 bg-card text-center shadow-[-12px_0_12px_-12px_var(--border)]">
+                      操作
+                    </TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody key={rowsKey} className="swap-in">
+                  {logs.data.items.map((log) => (
+                    <TableRow
+                      key={log.id}
+                      className="group/row border-0 even:bg-row-alt"
+                    >
+                      {columns.map((column) => (
+                        <TableCell
+                          key={column.id}
+                          className={cn(
+                            "py-3",
+                            column.align === "right" && "text-right"
+                          )}
+                        >
+                          {column.cell(log, context)}
+                        </TableCell>
+                      ))}
+                      <TableCell className="sticky right-0 bg-card py-3 text-center shadow-[-12px_0_12px_-12px_var(--border)]">
+                        {/* The pinned cell is opaque; these layers repeat the
+                            row's zebra tint and hover tint on top of it. */}
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 group-even/row:bg-row-alt"
+                        />
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 transition-colors duration-150 group-hover/row:bg-nav-hover"
+                        />
+                        <span className="relative">
+                          <ViewButton log={log} onView={context.onView} />
+                        </span>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
           ) : logs.isSuccess ? (
             <Empty>
               <EmptyHeader>
