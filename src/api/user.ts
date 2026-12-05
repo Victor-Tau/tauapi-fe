@@ -26,6 +26,29 @@ const topUpInfoSchema = z.object({
   enable_stripe_topup: z.boolean().catch(false),
   stripe_min_topup: z.number().int().nonnegative().catch(0),
   amount_options: z.array(z.number().int().positive()).catch([]),
+  /**
+   * Small top-up service fee policy, for hints before the quote. Null when
+   * Stripe is off, the fee is disabled or the Stripe price is unavailable;
+   * the quote stays authoritative.
+   */
+  stripe_service_fee: z
+    .object({
+      enabled: z.boolean(),
+      amount: z.string().regex(/^\d+(\.\d+)?$/).transform(Number),
+      currency: z.string().regex(/^[A-Z]{3}$/),
+      // In top-up amount units, the same unit as the quote request's `amount`.
+      waiver_amount: z.number().int().nonnegative(),
+      waiver_inclusive: z.boolean().catch(true),
+    })
+    .transform((fee) => ({
+      ...fee,
+      /** Smallest amount that is not charged the fee. */
+      waivedFrom: fee.waiver_inclusive ? fee.waiver_amount : fee.waiver_amount + 1,
+    }))
+    .nullable()
+    .optional()
+    .catch(null)
+    .transform((fee) => (fee?.enabled && fee.amount > 0 ? fee : null)),
 })
 
 export type TopUpInfo = z.infer<typeof topUpInfoSchema>
@@ -38,12 +61,40 @@ export async function getTopUpInfo(signal?: AbortSignal) {
   )
 }
 
+const stripeMoney = z.string().regex(/^\d+(\.\d+)?$/).transform(Number)
+
+const stripeQuoteSchema = z
+  .object({
+    data: z.string().regex(/^\d+\.\d{2}$/).transform(Number).pipe(z.number().positive()),
+    // new-api >= 0.1.19 always sends these; older servers only sent the fee
+    // and currency when a fee applied.
+    subtotal: stripeMoney.optional(),
+    service_fee: stripeMoney.optional(),
+    currency: z.string().regex(/^[A-Z]{3}$/).optional(),
+  })
+  .transform(({ data, subtotal, service_fee, currency }) => {
+    const serviceFee = service_fee ?? 0
+    return {
+      /** The amount Checkout will charge, service fee included. */
+      total: data,
+      /** The top-up itself, without the service fee. */
+      subtotal: subtotal ?? Math.round((data - serviceFee) * 100) / 100,
+      /** Zero when the amount reaches the fee waiver threshold. */
+      serviceFee,
+      currency: currency ?? "HKD",
+    }
+  })
+
+export type StripeQuote = z.infer<typeof stripeQuoteSchema>
+
 export async function getStripeQuote(amount: number) {
   return parseData(
-    z.string().regex(/^\d+\.\d{2}$/).transform(Number).pipe(z.number().positive()),
+    stripeQuoteSchema,
     await apiClient.request("/api/user/stripe/amount", {
       method: "POST",
       body: { amount },
+      // The subtotal, fee and currency sit beside `data` in the envelope.
+      envelope: true,
     }),
     "Stripe 报价"
   )

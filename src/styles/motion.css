@@ -113,6 +113,37 @@
     .motion-sheet[data-side="top"] { --sheet-from-y: calc(-100% - 16px); }
     .motion-sheet[data-side="bottom"] { --sheet-from-y: calc(100% + 16px); }
 
+    /* ---- Height expand: a block that unfolds in place ----
+       The grid row animates 0fr → 1fr, so the content's real height is
+       reached without measuring. Opening is slower than closing; the child
+       clips (overflow hidden) and should be made `inert` while closed. */
+    .motion-expand {
+        display: grid;
+        grid-template-rows: 0fr;
+        opacity: 0;
+        transition:
+            grid-template-rows 320ms var(--ease-damped-collapse),
+            opacity 200ms var(--ease-damped-collapse);
+    }
+    .motion-expand[data-open="true"] {
+        grid-template-rows: 1fr;
+        opacity: 1;
+        transition:
+            grid-template-rows 440ms var(--ease-damped-expand),
+            opacity 320ms var(--ease-damped-expand);
+    }
+    .motion-expand > * {
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    /* ---- Segmented control: one pill slides under the selected item ---- */
+    .segment-pill {
+        transition:
+            translate 420ms var(--ease-damped-expand),
+            opacity 200ms ease-out;
+    }
+
     /* ---- Press feedback & icon pop ---- */
     .press {
         transition:

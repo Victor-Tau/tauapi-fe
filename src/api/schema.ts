@@ -55,6 +55,9 @@ export const statusSchema: z.ZodType<SiteStatus> = z.object({
   usd_exchange_rate: number.optional(),
   custom_currency_exchange_rate: number.optional(),
   custom_currency_symbol: z.string().optional(),
+  // A bad value only hides the Stripe rate hint on the wallet page.
+  stripe_unit_price: number.positive().optional().catch(undefined),
+  stripe_currency: z.string().regex(/^[A-Z]{3}$/).optional().catch(undefined),
   password_login_enabled: z.boolean().optional(),
   password_login_encryption_enabled: z.boolean().optional(),
   turnstile_check: z.boolean().optional(),

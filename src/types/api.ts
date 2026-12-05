@@ -78,6 +78,10 @@ export interface SiteStatus {
   usd_exchange_rate?: number
   custom_currency_exchange_rate?: number
   custom_currency_symbol?: string
+  /** Stripe price per top-up unit, in `stripe_currency`. */
+  stripe_unit_price?: number
+  /** Currency Stripe charges in (e.g. "HKD"); empty when the price is unavailable. */
+  stripe_currency?: string
   password_login_enabled?: boolean
   password_login_encryption_enabled?: boolean
   turnstile_check?: boolean

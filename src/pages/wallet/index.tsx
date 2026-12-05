@@ -55,8 +55,7 @@ import { resolvePreset } from "@/utils/time-range"
 import { keySpend, recentDays } from "@/utils/wallet"
 
 import { BalanceCard } from "./balance-card"
-import { RedeemCard } from "./redeem-card"
-import { StripeTopUpCard } from "./stripe-top-up-card"
+import { TopUpCard } from "./top-up-card"
 import { VipCard } from "./vip-card"
 
 /** Keys listed in the spend card; the rest open in a dialog. */
@@ -179,11 +178,7 @@ export default function WalletPage() {
               loading={spend.loading}
             />
           </div>
-          <RedeemCard
-            config={config}
-            topUpLink={topUp.data?.topup_link}
-            className="flex-1"
-          />
+          <TopUpCard config={config} info={topUp.data} className="flex-1" />
         </div>
         <KeySpendCard
           tokens={keys.data}
@@ -192,16 +187,13 @@ export default function WalletPage() {
         />
       </div>
 
-      {topUp.data?.enable_stripe_topup && (
-        <StripeTopUpCard config={config} info={topUp.data} />
-      )}
       {self.isPending ? (
         <Skeleton className="h-64 w-full rounded-3xl bg-card" />
       ) : user ? (
         <VipCard user={user} />
       ) : null}
 
-      <BalanceCard config={config} />
+      <BalanceCard config={config} stripe={topUp.data?.enable_stripe_topup} />
     </div>
   )
 }

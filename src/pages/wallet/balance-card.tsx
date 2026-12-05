@@ -42,7 +42,11 @@ import {
 import { formatNumber, formatUnixSeconds } from "@/utils/format"
 import { formatQuotaPrecise } from "@/utils/wallet"
 
+import { StripeOrders } from "./stripe-orders"
+
 const PAGE_SIZE = 10
+/** Filter value that swaps the balance log for the Stripe orders. */
+const STRIPE_VIEW = "stripe"
 
 function signed(change: number | null, config: SiteStatus | undefined) {
   if (change === null) return "—"
@@ -51,9 +55,21 @@ function signed(change: number | null, config: SiteStatus | undefined) {
   return change > 0 ? `+${text}` : `−${text}`
 }
 
-/** Every record that moved the balance: top-ups, spend, refunds, bonuses. */
-export function BalanceCard({ config }: { config: SiteStatus | undefined }) {
+/**
+ * Every record that moved the balance: top-ups, spend, refunds, bonuses.
+ * With Stripe enabled it also lists the Stripe orders and their status.
+ */
+export function BalanceCard({
+  config,
+  stripe = false,
+}: {
+  config: SiteStatus | undefined
+  stripe?: boolean
+}) {
   const [type, setType] = useState(0)
+  const [stripeView, setStripeView] = useState(false)
+  // Falls back to the log if Stripe is switched off while it is shown.
+  const showStripe = stripe && stripeView
   const [page, setPage] = useState(1)
   const logs = useBalanceLogs({ p: page, page_size: PAGE_SIZE, type })
   const rowsKey = useSettledKey(`${type}|${page}`, !logs.isPlaceholderData)
@@ -67,18 +83,29 @@ export function BalanceCard({ config }: { config: SiteStatus | undefined }) {
       <CardHeader>
         <CardTitle>账单</CardTitle>
         <CardDescription>
-          余额变化明细
-          {days && days > 0 ? `（近 ${formatNumber(days)} 天）` : ""}
+          {showStripe ? (
+            "最近 10 笔充值订单中的 Stripe 订单"
+          ) : (
+            <>
+              余额变化明细
+              {days && days > 0 ? `（近 ${formatNumber(days)} 天）` : ""}
+            </>
+          )}
         </CardDescription>
         <CardAction>
           <ToggleGroup
             variant="outline"
             size="sm"
             spacing={0}
-            value={[String(type)]}
+            value={[showStripe ? STRIPE_VIEW : String(type)]}
             onValueChange={(value) => {
+              if (value[0] === STRIPE_VIEW) {
+                setStripeView(true)
+                return
+              }
               const next = Number(value[0])
               if (value[0] !== undefined && Number.isInteger(next)) {
+                setStripeView(false)
                 setType(next)
                 setPage(1)
               }
@@ -90,11 +117,16 @@ export function BalanceCard({ config }: { config: SiteStatus | undefined }) {
                 {item.label}
               </ToggleGroupItem>
             ))}
+            {stripe && (
+              <ToggleGroupItem value={STRIPE_VIEW}>Stripe 订单</ToggleGroupItem>
+            )}
           </ToggleGroup>
         </CardAction>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        {logs.isError ? (
+        {showStripe ? (
+          <StripeOrders config={config} />
+        ) : logs.isError ? (
           <ErrorAlert
             error={logs.error}
             onRetry={() => void logs.refetch()}
