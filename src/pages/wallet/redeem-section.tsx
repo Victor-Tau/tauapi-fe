@@ -53,7 +53,7 @@ export function RedeemSection({
 
   return (
     <section aria-labelledby="redeem-heading" className="flex flex-col gap-3">
-      <div className="flex min-h-7 items-center justify-between gap-2">
+      <div className="flex min-h-7 items-center gap-2">
         <h3 id="redeem-heading" className="font-medium">
           额度兑换
         </h3>

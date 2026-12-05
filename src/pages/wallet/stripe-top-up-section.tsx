@@ -280,10 +280,7 @@ export function StripeTopUpSection({
           showCloseButton={!checkout.isPending}
         >
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              确认支付
-              <Badge variant="neutral">账单明细</Badge>
-            </DialogTitle>
+            <DialogTitle>确认支付</DialogTitle>
             <DialogDescription className="sr-only">
               将跳转到 Stripe 收银台完成支付。
             </DialogDescription>

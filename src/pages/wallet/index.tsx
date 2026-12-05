@@ -156,7 +156,7 @@ export default function WalletPage() {
                     <SelectTrigger
                       size="sm"
                       aria-label="消费统计范围"
-                      className="-ml-2 gap-0.5 bg-transparent py-0 pr-1 pl-2 text-muted-foreground hover:text-foreground data-[size=sm]:h-6"
+                      className="-ml-2 mr-1.5 gap-0.5 bg-transparent py-0 pr-1 pl-2 text-muted-foreground hover:text-foreground data-[size=sm]:h-6"
                     >
                       <SelectValue />
                     </SelectTrigger>
