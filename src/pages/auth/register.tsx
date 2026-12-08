@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react"
+import { flushSync } from "react-dom"
 import { Link, useNavigate, useSearchParams } from "react-router"
 import { toast } from "sonner"
 
@@ -108,7 +109,7 @@ export default function RegisterPage() {
     const value = email.trim()
     if (!value) return "请输入邮箱"
     if (!EMAIL_PATTERN.test(value)) return "邮箱格式不正确"
-    return undefined
+    return value.length > 50 ? "邮箱最多 50 个字符" : undefined
   }
 
   function fieldError(key: FieldKey): string | undefined {
@@ -154,6 +155,10 @@ export default function RegisterPage() {
     if (/verification code is incorrect/i.test(message)) {
       setCodeRejected(true)
       flag({ ...errors, code: "验证码错误或过期" })
+      return true
+    }
+    if (/username already exists/i.test(message)) {
+      flag({ ...errors, username: "用户名已存在或已被注销" })
       return true
     }
     let emailMessage: string | undefined
@@ -202,6 +207,7 @@ export default function RegisterPage() {
     )
     if (invalid) return
     setPending(true)
+    let failure: unknown
     try {
       const inviter = params.get("aff")
       await turnstile.withToken((token) =>
@@ -220,11 +226,13 @@ export default function RegisterPage() {
       toast.success("注册成功，请登录")
       navigate("/login", { replace: true, viewTransition: true })
     } catch (error) {
-      if (isChallengeCancelled(error)) return
-      if (!flagServerError(error)) toast.error(errorMessage(error))
+      failure = error
     } finally {
-      setPending(false)
+      // Rendered at once: a disabled input cannot take the focus given below.
+      flushSync(() => setPending(false))
     }
+    if (!failure || isChallengeCancelled(failure)) return
+    if (!flagServerError(failure)) toast.error(errorMessage(failure))
   }
 
   return (

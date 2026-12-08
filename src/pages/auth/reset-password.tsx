@@ -4,7 +4,7 @@ import { Link, useSearchParams } from "react-router"
 import { toast } from "sonner"
 
 import { confirmPasswordReset } from "@/api/account"
-import { errorMessage } from "@/api/errors"
+import { ApiError, errorMessage } from "@/api/errors"
 import { AUTH_BUTTON, AUTH_LINK, AuthShell } from "@/components/auth-shell"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -32,7 +32,13 @@ export default function ResetPasswordPage() {
     try {
       setPassword(await confirmPasswordReset(email, token))
     } catch (error) {
-      setFormError(errorMessage(error))
+      // The page keeps what is wrong with the link; a failure to reach the
+      // server, or a rate limit, passes and is a toast.
+      if (error instanceof ApiError && !error.retriable) {
+        setFormError(errorMessage(error))
+      } else {
+        toast.error(errorMessage(error))
+      }
     } finally {
       setPending(false)
     }

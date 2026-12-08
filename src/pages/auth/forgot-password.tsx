@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from "react"
-import { ArrowLeftIcon, CircleAlertIcon, MailCheckIcon } from "lucide-react"
+import { flushSync } from "react-dom"
+import { ArrowLeftIcon, MailCheckIcon } from "lucide-react"
 import { Link } from "react-router"
+import { toast } from "sonner"
 
 import { sendPasswordReset } from "@/api/account"
-import { errorMessage } from "@/api/errors"
+import { ApiError, errorMessage } from "@/api/errors"
 import {
   AUTH_ARROW_BACK,
   AUTH_BUTTON,
@@ -15,13 +17,37 @@ import {
 import { AuthTurnstile } from "@/components/auth-turnstile"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { PendingLabel } from "@/components/pending-label"
 import {
   isChallengeCancelled,
   useAuthTurnstile,
 } from "@/hooks/use-auth-turnstile"
+import { shakeFields } from "./shake-fields"
+
+const EMAIL_ID = "forgot-email"
+const EMAIL_PATTERN = /^\S+@\S+\.\S+$/
+
+function emailError(value: string) {
+  if (!value) return "请输入邮箱"
+  return EMAIL_PATTERN.test(value) ? undefined : "邮箱格式不正确"
+}
+
+/**
+ * The address is all this request sends, so "Invalid parameters" is the
+ * server refusing its format (its check is stricter than the one above).
+ */
+function serverEmailError(error: unknown) {
+  return error instanceof ApiError && error.key === "Invalid parameters"
+    ? "邮箱格式不正确"
+    : undefined
+}
 
 export default function ForgotPasswordPage() {
   const turnstile = useAuthTurnstile()
@@ -29,26 +55,41 @@ export default function ForgotPasswordPage() {
   const [typing, setTyping] = useState(false)
   const [pending, setPending] = useState(false)
   const [sentTo, setSentTo] = useState("")
-  const [formError, setFormError] = useState("")
+  // Under the field; failures that are not about the address go to a toast.
+  const [error, setError] = useState<string>()
+
+  /** Marks the field red, shakes it and gives it the focus. */
+  function flag(message: string) {
+    setError(message)
+    document.getElementById(EMAIL_ID)?.focus()
+    shakeFields([EMAIL_ID])
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (pending || !turnstile.ready) return
     const value = email.trim()
-    if (!/^\S+@\S+\.\S+$/.test(value)) {
-      setFormError("请输入有效的邮箱地址。")
+    const invalid = emailError(value)
+    if (invalid) {
+      flag(invalid)
       return
     }
+    setError(undefined)
     setPending(true)
-    setFormError("")
+    let rejected: string | undefined
     try {
       await turnstile.withToken((token) => sendPasswordReset(value, token))
       setSentTo(value)
-    } catch (error) {
-      if (!isChallengeCancelled(error)) setFormError(errorMessage(error))
+    } catch (cause) {
+      if (!isChallengeCancelled(cause)) {
+        rejected = serverEmailError(cause)
+        if (!rejected) toast.error(errorMessage(cause))
+      }
     } finally {
-      setPending(false)
+      // Rendered at once: a disabled input cannot take the focus given below.
+      flushSync(() => setPending(false))
     }
+    if (rejected) flag(rejected)
   }
 
   return (
@@ -91,12 +132,12 @@ export default function ForgotPasswordPage() {
       ) : (
         <form onSubmit={submit} noValidate>
           <FieldGroup className="gap-8">
-            <Field>
-              <FieldLabel className={AUTH_LABEL} htmlFor="forgot-email">
+            <Field data-invalid={!!error || undefined}>
+              <FieldLabel className={AUTH_LABEL} htmlFor={EMAIL_ID}>
                 邮箱
               </FieldLabel>
               <Input
-                id="forgot-email"
+                id={EMAIL_ID}
                 className={AUTH_INPUT}
                 // Not type="email": see the same field on the register page.
                 type="text"
@@ -107,21 +148,29 @@ export default function ForgotPasswordPage() {
                 autoComplete="email"
                 placeholder="输入你的邮箱"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value)
+                  setError(undefined)
+                }}
                 onFocus={() => setTyping(true)}
-                onBlur={() => setTyping(false)}
+                onBlur={() => {
+                  setTyping(false)
+                  // Checked once focus leaves; an untouched field stays quiet.
+                  const value = email.trim()
+                  if (value) setError(emailError(value))
+                }}
                 disabled={pending}
                 autoFocus
+                aria-invalid={!!error || undefined}
+                aria-describedby={error ? "forgot-email-error" : undefined}
               />
+              {error && (
+                <FieldError id="forgot-email-error" className="text-xs">
+                  {error}
+                </FieldError>
+              )}
             </Field>
             <AuthTurnstile check={turnstile} />
-            {formError && (
-              <Alert variant="destructive">
-                <CircleAlertIcon />
-                <AlertTitle>发送失败</AlertTitle>
-                <AlertDescription>{formError}</AlertDescription>
-              </Alert>
-            )}
             <Field className="pt-2">
               <Button
                 type="submit"

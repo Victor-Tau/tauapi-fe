@@ -1,12 +1,8 @@
-import { useState, type FormEvent } from "react"
+import { useEffect, useState, type FormEvent } from "react"
 import { flushSync } from "react-dom"
 import { Link } from "react-router"
-import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  CircleAlertIcon,
-  RotateCwIcon,
-} from "lucide-react"
+import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react"
+import { toast } from "sonner"
 
 import { ApiError, errorMessage } from "@/api/errors"
 import { securityErrorMessage } from "@/api/security"
@@ -21,7 +17,6 @@ import {
   AuthShell,
 } from "@/components/auth-shell"
 import { AuthTurnstile } from "@/components/auth-turnstile"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
   Field,
@@ -47,7 +42,7 @@ const FIELDS = {
   code: "login-2fa",
 } as const
 type FieldKey = keyof typeof FIELDS
-/** Text under the field, or `true` when the card under the form says why. */
+/** Text under the field, or `true` when the field beside it carries the text. */
 type FieldErrors = Partial<Record<FieldKey, string | true>>
 
 /** The server names no field: either part of the sign-in may be the wrong one. */
@@ -55,6 +50,15 @@ function credentialsRejected(error: unknown) {
   return (
     error instanceof ApiError &&
     /username or password is incorrect/i.test(error.key ?? "")
+  )
+}
+
+/** The authenticator or backup code was the wrong one. */
+function codeRejected(error: unknown) {
+  return (
+    error instanceof ApiError &&
+    (error.code === "TWOFA_CODE_INVALID" ||
+      error.code === "SECURITY_VERIFICATION_FAILED")
   )
 }
 
@@ -66,9 +70,8 @@ export default function LoginPage() {
   const [typing, setTyping] = useState(false)
   const [passwordFocused, setPasswordFocused] = useState(false)
   const [pending, setPending] = useState(false)
-  const [formError, setFormError] = useState("")
-  // Fields left empty on submit, or rejected by the server; what the server
-  // said goes to `formError`.
+  // Fields left empty on submit, or rejected by the server. A failure that
+  // is not about a field (network, rate limit, sign-in switched off) is a toast.
   const [errors, setErrors] = useState<FieldErrors>({})
   // Set when the server asks for an authenticator code after the password.
   const [challenge, setChallenge] = useState<string | null>(null)
@@ -78,9 +81,23 @@ export default function LoginPage() {
   // Signed in: the form stays busy while it leaves under the progress screen
   // (the guest guard keeps this page until the destination is ready).
   const busy = pending || auth.status === "authenticated"
-  const restoreFailed = auth.status === "error"
-  const shownError =
-    formError || (restoreFailed && auth.error ? errorMessage(auth.error) : "")
+  const restoreError =
+    auth.status === "error" && auth.error ? errorMessage(auth.error) : ""
+  const restore = auth.restore
+
+  // The form signs in whether or not the earlier session came back.
+  useEffect(() => {
+    if (!restoreError) return
+    toast.error(restoreError, {
+      id: "session-restore",
+      duration: 10_000,
+      action: {
+        label: "重试",
+        // A second failure comes back through `auth.error`.
+        onClick: () => void restore().catch(() => {}),
+      },
+    })
+  }, [restoreError, restore])
 
   /**
    * Marks the fields red, shakes them and focuses one (the first, unless
@@ -98,9 +115,11 @@ export default function LoginPage() {
   function edit(key: FieldKey, set: (value: string) => void) {
     return (event: { target: { value: string } }) => {
       set(event.target.value)
-      // A rejected sign-in marks its fields together, and they clear together.
+      // A rejected sign-in marks both fields, and they clear together.
       if (errors[key]) {
-        setErrors((e) => (e[key] === true ? {} : { ...e, [key]: undefined }))
+        setErrors((e) =>
+          e.username === true ? {} : { ...e, [key]: undefined }
+        )
       }
     }
   }
@@ -111,7 +130,6 @@ export default function LoginPage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (pending || restoring || !turnstile.ready) return
-    setFormError("")
     const empty = flag({
       username: username.trim() ? undefined : "请输入用户名或邮箱",
       password: password ? undefined : "请输入密码",
@@ -133,8 +151,8 @@ export default function LoginPage() {
       }
     } catch (error) {
       if (!isChallengeCancelled(error)) {
-        setFormError(errorMessage(error))
         rejected = credentialsRejected(error)
+        if (!rejected) toast.error(errorMessage(error))
       }
     } finally {
       // A password that was sent is not kept; a cancelled check sent nothing.
@@ -143,50 +161,41 @@ export default function LoginPage() {
       flushSync(() => setPending(false))
     }
     // The password was emptied, so that is where typing resumes.
-    if (rejected) flag({ username: true, password: true }, "password")
+    if (rejected) {
+      flag(
+        { username: true, password: "用户名或密码错误，或账户已被封禁" },
+        "password"
+      )
+    }
   }
 
   async function submitCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (pending || !challenge) return
-    setFormError("")
     if (flag({ code: code.trim() ? undefined : "请输入验证码" })) return
     setPending(true)
     let rejected = false
     try {
       await auth.verifyLogin(challenge, code)
     } catch (error) {
-      setFormError(securityErrorMessage(error))
+      rejected = codeRejected(error)
+      if (!rejected) toast.error(securityErrorMessage(error))
       // An expired or consumed flow can only be restarted with the password.
       if (error instanceof ApiError && error.code === "AUTH_FLOW_INVALID") {
         setChallenge(null)
-      } else if (error instanceof ApiError && error.code !== "AUTH_CHANGED") {
-        // The code is all this step sends: a refusal that is not a failure
-        // to reach the server (or a rate limit) is a refusal of the code.
-        rejected = !error.retriable
       }
     } finally {
       setCode("")
       // Rendered at once: a disabled input cannot take the focus given below.
       flushSync(() => setPending(false))
     }
-    if (rejected) flag({ code: true })
+    if (rejected) flag({ code: "验证码不正确" })
   }
 
   function backToPassword() {
     setChallenge(null)
     setCode("")
-    setFormError("")
     setErrors({})
-  }
-
-  async function retryRestore() {
-    setFormError("")
-    try {
-      await auth.restore()
-    } catch (error) {
-      setFormError(errorMessage(error))
-    }
   }
 
   return (
@@ -242,13 +251,6 @@ export default function LoginPage() {
                 </FieldDescription>
               )}
             </Field>
-            {formError && (
-              <Alert variant="destructive">
-                <CircleAlertIcon />
-                <AlertTitle>验证失败</AlertTitle>
-                <AlertDescription>{formError}</AlertDescription>
-              </Alert>
-            )}
             <Field className="gap-3 pt-2">
               <Button
                 type="submit"
@@ -346,28 +348,6 @@ export default function LoginPage() {
               )}
             </Field>
             <AuthTurnstile check={turnstile} />
-            {shownError && (
-              <Alert variant="destructive">
-                <CircleAlertIcon />
-                <AlertTitle>
-                  {restoreFailed && !formError ? "连接失败" : "无法登录"}
-                </AlertTitle>
-                <AlertDescription className="flex flex-col items-start gap-2">
-                  <span>{shownError}</span>
-                  {restoreFailed && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => void retryRestore()}
-                    >
-                      <RotateCwIcon data-icon="inline-start" />
-                      重试
-                    </Button>
-                  )}
-                </AlertDescription>
-              </Alert>
-            )}
             <Field className="pt-2">
               <Button
                 type="submit"
