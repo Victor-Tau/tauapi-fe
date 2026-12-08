@@ -17,7 +17,10 @@ import { Button } from "@/components/ui/button"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { PendingLabel } from "@/components/pending-label"
-import { useAuthTurnstile } from "@/hooks/use-auth-turnstile"
+import {
+  isChallengeCancelled,
+  useAuthTurnstile,
+} from "@/hooks/use-auth-turnstile"
 
 export default function ForgotPasswordPage() {
   const turnstile = useAuthTurnstile()
@@ -41,7 +44,7 @@ export default function ForgotPasswordPage() {
       await turnstile.withToken((token) => sendPasswordReset(value, token))
       setSentTo(value)
     } catch (error) {
-      setFormError(errorMessage(error))
+      if (!isChallengeCancelled(error)) setFormError(errorMessage(error))
     } finally {
       setPending(false)
     }

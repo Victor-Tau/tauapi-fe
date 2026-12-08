@@ -6,6 +6,7 @@ import { registerAccount, sendRegisterCode } from "@/api/account"
 import { ApiError, errorMessage } from "@/api/errors"
 import {
   AUTH_BUTTON,
+  AUTH_GROUP_INPUT,
   AUTH_INPUT,
   AUTH_HIT,
   AUTH_INPUT_GROUP,
@@ -29,7 +30,10 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group"
 import { PendingLabel } from "@/components/pending-label"
-import { useAuthTurnstile } from "@/hooks/use-auth-turnstile"
+import {
+  isChallengeCancelled,
+  useAuthTurnstile,
+} from "@/hooks/use-auth-turnstile"
 import { PASSWORD_RULES, passwordMeetsPolicy } from "@/domain/password-policy"
 import { cn } from "@/lib/utils"
 import { CodeInput } from "./code-input"
@@ -195,7 +199,7 @@ export default function RegisterPage() {
       setCooldown(RESEND_SECONDS)
       toast.success("验证码已发送，请查收邮件")
     } catch (error) {
-      if (flagServerError(error)) return
+      if (isChallengeCancelled(error) || flagServerError(error)) return
       const resendWait =
         error instanceof ApiError &&
         /wait .*before requesting another verification code/i.test(
@@ -235,6 +239,7 @@ export default function RegisterPage() {
       toast.success("注册成功，请登录")
       navigate("/login", { replace: true, viewTransition: true })
     } catch (error) {
+      if (isChallengeCancelled(error)) return
       if (!flagServerError(error)) toast.error(errorMessage(error))
     } finally {
       setPending(false)
@@ -295,7 +300,7 @@ export default function RegisterPage() {
             <InputGroup className={AUTH_INPUT_GROUP}>
               <InputGroupInput
                 id="reg-email"
-                className="px-0"
+                className={AUTH_GROUP_INPUT}
                 // Not type="email": that hides the caret position the custom
                 // caret needs. The form validates the address itself.
                 type="text"
@@ -343,13 +348,7 @@ export default function RegisterPage() {
               </FieldError>
             )}
           </Field>
-          {!registrationDisabled && (
-            <AuthTurnstile check={turnstile}>
-              <p className="text-sm text-muted-foreground">
-                发送邮箱验证码和注册各需完成一次人机验证。
-              </p>
-            </AuthTurnstile>
-          )}
+          {!registrationDisabled && <AuthTurnstile check={turnstile} />}
           <Field data-invalid={!!errors.code || undefined}>
             <FieldLabel className={AUTH_LABEL} htmlFor="reg-code">
               验证码

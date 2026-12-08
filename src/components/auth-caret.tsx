@@ -79,17 +79,25 @@ export function AuthCaret() {
 
     let input: HTMLInputElement | null = null
     let box: Box | null = null
+    /** Live computed style of `input`, and the font size last measured. */
+    let style: CSSStyleDeclaration | null = null
+    let fontSize = ""
     let frame = 0
     let shown = false
     let painted = ""
     let steadyUntil = 0
 
     function measure(target: HTMLInputElement) {
-      const style = getComputedStyle(target)
+      style = getComputedStyle(target)
+      fontSize = style.fontSize
       box = contentBox(target, style)
       for (const prop of FONT_PROPS) mirror!.style[prop] = style[prop]
-      const size = Number.parseFloat(style.fontSize) || 16
-      anchor!.style.setProperty("--caret-height", `${Math.round(size * 1.4)}px`)
+      // A little taller than the text (20px beside 16px characters), unless
+      // the input names a height: hidden passwords use a larger font.
+      const height =
+        Number.parseFloat(style.getPropertyValue("--auth-caret-height")) ||
+        Math.round((Number.parseFloat(fontSize) || 16) * 1.25)
+      anchor!.style.setProperty("--caret-height", `${height}px`)
     }
 
     function hide() {
@@ -103,6 +111,7 @@ export function AuthCaret() {
       frame = 0
       if (input) input.style.caretColor = ""
       input = null
+      style = null
       head!.textContent = tail!.textContent = ""
       hide()
     }
@@ -149,6 +158,8 @@ export function AuthCaret() {
 
       const masked = input.type === "password"
       const value = input.value
+      // Showing, hiding or starting a password changes its font size.
+      if (style && style.fontSize !== fontSize) measure(input)
       mirror!.dataset.masked = String(masked)
       write(head!, masked ? "x".repeat(at) : value.slice(0, at))
       write(tail!, masked ? "x".repeat(value.length - at) : value.slice(at))

@@ -15,8 +15,12 @@ import { siteQueries } from "@/queries/site"
 // Underlined fields and pill buttons, after the "Welcome back!" mock-up.
 // `auth-field` (styles/motion.css) draws the focus line over the hairline.
 export const AUTH_LABEL = "text-[15px] font-medium"
+// Typed text is 16px at every width (the stock input drops to 14px on
+// desktop), so it holds its own next to the thick caret.
 export const AUTH_INPUT =
-  "auth-field h-10 rounded-none border-b border-foreground/25 bg-transparent px-0 hover:border-foreground/45 focus-visible:ring-0 aria-invalid:border-destructive aria-invalid:ring-0"
+  "auth-field h-10 rounded-none border-b border-foreground/25 bg-transparent px-0 hover:border-foreground/45 focus-visible:ring-0 aria-invalid:border-destructive aria-invalid:ring-0 md:text-base"
+/** The input inside an `AUTH_INPUT_GROUP`. */
+export const AUTH_GROUP_INPUT = "px-0 md:text-base"
 // `has-disabled:opacity-100`: a disabled button inside (send code before the
 // human check passes) must not grey out a field that can still be typed in;
 // a disabled input and button already dim themselves.

@@ -251,6 +251,8 @@
     --sk-block-soft: #f0efec;
     --shimmer-edge: rgba(255, 255, 255, 0.22);
     --shimmer-core: rgba(255, 255, 255, 0.78);
+    /* The loading sweep over the bare page: a shade here, a glow in dark. */
+    --sweep-light: rgba(28, 27, 24, 0.05);
 
     --chart-stroke: #6b675e;
     --chart-area-top: rgba(28, 27, 24, 0.06);
@@ -362,6 +364,7 @@
     --sk-block-soft: #212121;
     --shimmer-edge: rgba(255, 255, 255, 0.02);
     --shimmer-core: rgba(255, 255, 255, 0.075);
+    --sweep-light: rgba(255, 255, 255, 0.055);
 
     --chart-stroke: #a6a6a6;
     --chart-area-top: rgba(255, 255, 255, 0.06);

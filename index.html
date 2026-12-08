@@ -1,5 +1,7 @@
 <!doctype html>
-<html lang="zh-CN">
+<!-- data-sweep: the loading sweep below runs until the app has rendered
+     (src/lib/sweep.ts). -->
+<html lang="zh-CN" data-sweep>
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/logo-icon.svg" />
@@ -19,6 +21,7 @@
   </head>
   <body>
     <div id="root"></div>
+    <div class="sweep-screen" aria-hidden="true"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

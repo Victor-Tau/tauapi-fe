@@ -597,6 +597,14 @@ html.theme-switching::view-transition-new(auth-footer) {
     transform: translateX(6px);
 }
 
+/* The dots of a hidden password are the font's bullet, which is small in
+   Geist: they are set a step larger than typed letters so they weigh about
+   the same. The caret keeps the height it has beside letters. */
+.auth-field input[type="password"]:not(:placeholder-shown) {
+    --auth-caret-height: 20px;
+    font-size: 20px;
+}
+
 /* Code slots: a typed character springs up into its slot. */
 .code-char {
     animation: code-char-in 280ms var(--ease-spring-pop);
@@ -606,6 +614,11 @@ html.theme-switching::view-transition-new(auth-footer) {
         opacity: 0;
         transform: translateY(8px) scale(0.6);
     }
+}
+
+/* The human check has passed: its mark springs in (auth-turnstile.tsx). */
+.turnstile-passed {
+    animation: code-char-in 320ms var(--ease-spring-pop);
 }
 
 /* Thick caret drawn over the focused auth input (components/auth-caret.tsx).
@@ -679,6 +692,65 @@ html.theme-switching::view-transition-new(auth-footer) {
 }
 .auth-caret-mirror[data-masked="true"] {
     -webkit-text-security: disc;
+}
+
+/* Full-screen loading sweep (lib/sweep.ts): a faint band of light crossing
+   the bare page, from the first paint until the page is ready. Only the
+   transform animates, so it keeps moving on the compositor while scripts
+   load and run. It fades out over the page that arrives. */
+.sweep-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    overflow: hidden;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+        opacity 240ms var(--ease-swift-snappy),
+        visibility 0s linear 240ms;
+}
+/* The band leans like a sheen. Its edges fade to nothing, so it has no
+   outline wherever it is on the page. */
+.sweep-screen::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 56vw;
+    /* A bell curve in steps: no crease at the peak, no edge at the ends. */
+    background: linear-gradient(
+        90deg,
+        transparent 0%,
+        color-mix(in srgb, var(--sweep-light) 10%, transparent) 10%,
+        color-mix(in srgb, var(--sweep-light) 35%, transparent) 20%,
+        color-mix(in srgb, var(--sweep-light) 65%, transparent) 30%,
+        color-mix(in srgb, var(--sweep-light) 90%, transparent) 40%,
+        var(--sweep-light) 50%,
+        color-mix(in srgb, var(--sweep-light) 90%, transparent) 60%,
+        color-mix(in srgb, var(--sweep-light) 65%, transparent) 70%,
+        color-mix(in srgb, var(--sweep-light) 35%, transparent) 80%,
+        color-mix(in srgb, var(--sweep-light) 10%, transparent) 90%,
+        transparent 100%
+    );
+    transform: translateX(-90vw) skewX(-14deg);
+    animation: sweep-screen 2000ms linear infinite paused;
+}
+[data-sweep] .sweep-screen {
+    opacity: 1;
+    visibility: visible;
+    transition:
+        opacity 240ms var(--ease-swift-snappy),
+        visibility 0s;
+}
+[data-sweep] .sweep-screen::before {
+    animation-play-state: running;
+}
+@keyframes sweep-screen {
+    to {
+        transform: translateX(130vw) skewX(-14deg);
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -29,7 +29,10 @@ import {
 import { Input } from "@/components/ui/input"
 import { PendingLabel } from "@/components/pending-label"
 import { useAuth } from "@/hooks/use-auth"
-import { useAuthTurnstile } from "@/hooks/use-auth-turnstile"
+import {
+  isChallengeCancelled,
+  useAuthTurnstile,
+} from "@/hooks/use-auth-turnstile"
 import { PasswordInput } from "./auth/password-input"
 
 export default function LoginPage() {
@@ -62,19 +65,23 @@ export default function LoginPage() {
     }
     setPending(true)
     setFormError("")
+    let sent = false
     try {
+      // The human check opens here; the sign-in goes out once it has passed.
       // On success the guest guard redirects to the validated `next` path.
-      const result = await turnstile.withToken((turnstileToken) =>
-        auth.login({ username: username.trim(), password, turnstileToken })
-      )
+      const result = await turnstile.withToken((turnstileToken) => {
+        sent = true
+        return auth.login({ username: username.trim(), password, turnstileToken })
+      })
       if (result.kind === "challenge") {
         setChallenge(result.flowToken)
         setCode("")
       }
     } catch (error) {
-      setFormError(errorMessage(error))
+      if (!isChallengeCancelled(error)) setFormError(errorMessage(error))
     } finally {
-      setPassword("")
+      // A password that was sent is not kept; a cancelled check sent nothing.
+      if (sent) setPassword("")
       setPending(false)
     }
   }

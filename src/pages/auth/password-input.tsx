@@ -1,7 +1,11 @@
 import { useState, type ComponentProps, type FocusEventHandler } from "react"
 import { EyeIcon, EyeOffIcon } from "lucide-react"
 
-import { AUTH_HIT, AUTH_INPUT_GROUP } from "@/components/auth-shell"
+import {
+  AUTH_GROUP_INPUT,
+  AUTH_HIT,
+  AUTH_INPUT_GROUP,
+} from "@/components/auth-shell"
 import {
   InputGroup,
   InputGroupAddon,
@@ -36,7 +40,7 @@ export function PasswordInput({
       }}
     >
       <InputGroupInput
-        className="px-0"
+        className={AUTH_GROUP_INPUT}
         type={visible ? "text" : "password"}
         {...props}
       />
