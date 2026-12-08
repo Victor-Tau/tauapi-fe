@@ -40,9 +40,8 @@ import {
   KEY_PLACEHOLDER,
   SDK_BASE_URL,
 } from "@/lib/endpoint"
-import { formatNumber, quotaDisplay } from "@/utils/format"
+import { formatNumber, formatTokens, quotaDisplay } from "@/utils/format"
 import { exceedsMaxRange, resolvePreset } from "@/utils/time-range"
-import { keyQueries } from "@/queries/keys"
 import { siteQueries } from "@/queries/site"
 import { usageQueries } from "@/queries/usage"
 import { userQueries } from "@/queries/user"
@@ -105,17 +104,34 @@ export default function DashboardPage() {
     })
   }
 
-  const keys = useQuery(keyQueries.list(1))
   const { unit, caption } = PERIODS[period]
   const trend = useQuery(usageQueries.trend(range, unit))
 
   const config = site.data
   const profile = self.data ?? user
+  // "Today" is fixed per visit (it ends at "now"); refresh moves it forward.
+  const [todayRange, setTodayRange] = useState(() => resolvePreset("today"))
+  const today = useQuery(usageQueries.rangeTotals(todayRange))
+  // Lifetime tokens: /api/data/self is range-limited, so it is summed in
+  // windows from the registration hour; wait for both the account and the limit.
+  const registeredAt = self.data?.created_at
+  const lifetime = useQuery({
+    ...usageQueries.dailyTokens(
+      registeredAt ? registeredAt - (registeredAt % 3600) : 0,
+      config?.log_max_range_days
+    ),
+    enabled: registeredAt !== undefined && registeredAt > 0 && site.isSuccess,
+    select: (days) => {
+      let sum = 0
+      for (const tokens of days.values()) sum += tokens
+      return sum
+    },
+  })
   const balance = quotaDisplay(self.data?.quota, config)
-  const used = quotaDisplay(self.data?.used_quota, config)
+  const spentToday = quotaDisplay(today.data?.quota, config)
 
-  const failing = [keys, trend, site].filter((query) => query.isError)
-  const fetching = [self, keys, trend, site].some((q) => q.isFetching)
+  const failing = [today, lifetime, trend, site].filter((query) => query.isError)
+  const fetching = [self, today, lifetime, trend, site].some((q) => q.isFetching)
 
   function selectPeriod(next: Period) {
     setPeriod(next)
@@ -124,10 +140,11 @@ export default function DashboardPage() {
 
   function refresh() {
     setRange(resolvePreset(PERIODS[period].preset))
+    setTodayRange(resolvePreset("today"))
     void queryClient.invalidateQueries({
       queryKey: userQueries.self().queryKey,
     })
-    void queryClient.invalidateQueries({ queryKey: keyQueries.all() })
+    void lifetime.refetch()
     // Announcements come with the site status.
     void site.refetch()
   }
@@ -163,24 +180,24 @@ export default function DashboardPage() {
           },
           {
             key: "used",
-            label: "累计花费",
-            value: used.value,
-            unit: used.unit,
-            loading: self.isPending,
+            label: "今日消费",
+            value: today.data ? spentToday.value : "—",
+            unit: spentToday.unit,
+            loading: today.isPending,
           },
           {
             key: "requests",
-            label: "累计请求次数",
-            value: formatNumber(self.data?.request_count),
+            label: "今日请求",
+            value: today.data ? formatNumber(today.data.requests) : "—",
             unit: "次",
-            loading: self.isPending,
+            loading: today.isPending,
           },
           {
-            key: "keys",
-            label: "API 密钥",
-            value: keys.data ? formatNumber(keys.data.total) : "—",
-            unit: "个",
-            loading: keys.isPending,
+            key: "tokens",
+            label: "累计 Token",
+            value: lifetime.data === undefined ? "—" : formatTokens(lifetime.data),
+            unit: "Token",
+            loading: self.isPending || (lifetime.isPending && lifetime.fetchStatus !== "idle"),
           },
         ].map((card) => {
           const isHidden = hidden.has(card.key)

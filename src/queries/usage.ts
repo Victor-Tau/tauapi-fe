@@ -3,6 +3,7 @@ import { keepPreviousData, queryOptions } from "@tanstack/react-query"
 import type { UsageLogFilters } from "@/api/schemas/usage"
 import {
   getOwnDailyTokens,
+  getOwnRangeTotals,
   getOwnTokenTrend,
   getOwnUsageStat,
   listOwnLogs,
@@ -46,6 +47,13 @@ export const usageQueries = {
     queryOptions({
       queryKey: [...USAGE, "trend", range, unit] as const,
       queryFn: ({ signal }) => getOwnTokenTrend(range, unit, signal),
+      placeholderData: keepPreviousData,
+    }),
+  /** Requests, spend and tokens of one range (the dashboard's "today"). */
+  rangeTotals: (range: DateRange) =>
+    queryOptions({
+      queryKey: [...USAGE, "range-totals", range] as const,
+      queryFn: ({ signal }) => getOwnRangeTotals(range, signal),
       placeholderData: keepPreviousData,
     }),
   /**

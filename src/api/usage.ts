@@ -153,3 +153,24 @@ export async function getOwnDailyTokens(startTimestamp: number, maxRangeDays: nu
   }
   return days
 }
+
+/** Requests, spend and tokens summed over a range. */
+export interface RangeTotals {
+  requests: number
+  /** Raw quota; convert with `quotaDisplay`. */
+  quota: number
+  tokens: number
+}
+
+/**
+ * Totals of one range (at most `log_max_range_days`) from /api/data/self, the
+ * server's own hourly aggregates: a single request instead of paging the logs.
+ */
+export async function getOwnRangeTotals(range: DateRange, signal?: AbortSignal): Promise<RangeTotals> {
+  const rows = parseData(listSchema(quotaDataSchema), await apiClient.request(`/api/data/self${queryString({ ...range })}`, { signal }), '今日用量')
+  return rows.reduce<RangeTotals>((totals, row) => ({
+    requests: totals.requests + row.count,
+    quota: totals.quota + row.quota,
+    tokens: totals.tokens + row.token_used,
+  }), { requests: 0, quota: 0, tokens: 0 })
+}

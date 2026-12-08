@@ -43,6 +43,10 @@ export type UsageStat = z.infer<typeof statSchema>
 export const quotaDataSchema = z.object({
   created_at: integer.positive(),
   token_used: nonnegative,
+  /** Requests in the bucket. */
+  count: nonnegative,
+  /** Raw quota spent in the bucket. */
+  quota: nonnegative,
 })
 
 /** Query parameters of the log endpoints, checked before a request is sent. */
