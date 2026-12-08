@@ -5,6 +5,7 @@ import { Outlet, useLocation } from "react-router"
 import { AppSidebar } from "@/components/app-sidebar"
 import { ConnectionIndicator } from "@/components/connection-status"
 import { ErrorAlert } from "@/components/error-alert"
+import { NoticeDialog } from "@/components/notice-dialog"
 import { RouteSkeleton } from "@/components/route-skeleton"
 import { SiteHeader } from "@/components/site-header"
 import { SidebarProvider } from "@/components/ui/sidebar"
@@ -75,6 +76,7 @@ export function AppLayout() {
         </main>
       </div>
       <ConnectionIndicator />
+      <NoticeDialog />
     </SidebarProvider>
   )
 }

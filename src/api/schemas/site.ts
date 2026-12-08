@@ -80,3 +80,6 @@ export const statusSchema = z.object({
 })
 
 export type SiteStatus = z.infer<typeof statusSchema>
+
+/** `GET /api/notice`: Markdown body of the global notice; "" when none is set. */
+export const noticeSchema = z.string()

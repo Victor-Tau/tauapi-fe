@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query"
 
-import { getStatus } from "@/api/site"
+import { getNotice, getStatus } from "@/api/site"
 
 /**
  * Query factories (TanStack Query v5 `queryOptions`): each one carries its
@@ -17,6 +17,12 @@ export const siteQueries = {
     queryOptions({
       queryKey: [...SITE, "status"] as const,
       queryFn: ({ signal }) => getStatus(signal),
+      staleTime: 5 * 60_000,
+    }),
+  notice: () =>
+    queryOptions({
+      queryKey: [...SITE, "notice"] as const,
+      queryFn: ({ signal }) => getNotice(signal),
       staleTime: 5 * 60_000,
     }),
 }
