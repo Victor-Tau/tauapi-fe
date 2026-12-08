@@ -40,7 +40,13 @@ export function BrandMark({
   )
 }
 
-/** Static brand for pages outside the shell (sign-in, 404). */
+/**
+ * Static brand for pages outside the shell (sign-in, 404).
+ *
+ * `data-brand` / `data-brand-name` mark a brand and its name for the
+ * post-login progress screen, whose own brand starts on the sign-in page's
+ * and lands on the console's (components/login-progress.tsx).
+ */
 export function AppBrand({
   compact = false,
   className,
@@ -56,9 +62,13 @@ export function AppBrand({
         className
       )}
       aria-label={APP_NAME}
+      data-brand=""
     >
       <BrandMark compact={compact} />
-      <span className="text-base font-semibold tracking-[0.4px]">
+      <span
+        className="text-base font-semibold tracking-[0.4px]"
+        data-brand-name=""
+      >
         {APP_NAME}
       </span>
     </span>
@@ -68,7 +78,7 @@ export function AppBrand({
 /** Rail brand: logo (links home) + name. */
 export function RailBrand({ onNavigate }: { onNavigate: () => void }) {
   return (
-    <div className="rail-brand">
+    <div className="rail-brand" data-brand="">
       <NavLink
         to="/dashboard"
         className="rail-logo"
@@ -78,7 +88,11 @@ export function RailBrand({ onNavigate }: { onNavigate: () => void }) {
         <Logo className="size-full" />
       </NavLink>
 
-      <span className="rail-brand-name fade-item" aria-hidden="true">
+      <span
+        className="rail-brand-name fade-item"
+        aria-hidden="true"
+        data-brand-name=""
+      >
         {APP_NAME}
       </span>
     </div>

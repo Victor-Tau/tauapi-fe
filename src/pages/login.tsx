@@ -55,6 +55,9 @@ export default function LoginPage() {
   const [code, setCode] = useState("")
 
   const restoring = auth.status === "loading"
+  // Signed in: the form stays busy while it leaves under the progress screen
+  // (the guest guard keeps this page until the destination is ready).
+  const busy = pending || auth.status === "authenticated"
   const restoreFailed = auth.status === "error"
   const shownError =
     formError || (restoreFailed && auth.error ? errorMessage(auth.error) : "")
@@ -155,7 +158,7 @@ export default function LoginPage() {
                 placeholder="身份验证器中的 6 位数字或备用码"
                 value={code}
                 onChange={(event) => setCode(event.target.value)}
-                disabled={pending}
+                disabled={busy}
                 autoFocus
               />
               <FieldDescription>
@@ -174,9 +177,9 @@ export default function LoginPage() {
                 type="submit"
                 size="lg"
                 className={AUTH_BUTTON}
-                disabled={pending}
+                disabled={busy}
               >
-                <PendingLabel pending={pending} busy="正在验证…">
+                <PendingLabel pending={busy} busy="正在验证…">
                   验证并登录
                 </PendingLabel>
               </Button>
@@ -185,7 +188,7 @@ export default function LoginPage() {
                 variant="secondary"
                 size="lg"
                 className={AUTH_BUTTON}
-                disabled={pending}
+                disabled={busy}
                 onClick={backToPassword}
               >
                 <ArrowLeftIcon data-icon="inline-start" />
@@ -211,7 +214,7 @@ export default function LoginPage() {
                 onChange={(event) => setUsername(event.target.value)}
                 onFocus={() => setTyping(true)}
                 onBlur={() => setTyping(false)}
-                disabled={pending}
+                disabled={busy}
                 required
               />
             </Field>
@@ -231,7 +234,7 @@ export default function LoginPage() {
                   onChange={(event) => setPassword(event.target.value)}
                   onFocus={() => setPasswordFocused(true)}
                   onBlur={() => setPasswordFocused(false)}
-                  disabled={pending}
+                  disabled={busy}
                   required
                 />
                 <InputGroupAddon align="inline-end">
@@ -283,11 +286,11 @@ export default function LoginPage() {
                 type="submit"
                 size="lg"
                 className={AUTH_BUTTON}
-                disabled={pending || restoring || !turnstile.ready}
+                disabled={busy || restoring || !turnstile.ready}
               >
                 <PendingLabel
-                  pending={pending || restoring}
-                  busy={pending ? "正在登录…" : "正在恢复会话…"}
+                  pending={busy || restoring}
+                  busy={busy ? "正在登录…" : "正在恢复会话…"}
                 >
                   登录控制台
                   <ArrowRightIcon data-icon="inline-end" />

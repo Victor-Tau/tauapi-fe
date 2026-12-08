@@ -15,6 +15,7 @@ import {
   readSeenNotice,
   shouldShowNotice,
 } from "@/domain/notice";
+import { useLoginProgressRun } from "@/lib/login-progress";
 import { siteQueries } from "@/queries/site";
 
 /**
@@ -29,7 +30,12 @@ export function NoticeDialog() {
   // flash an empty dialog once `seen` catches up.
   const [dismissed, setDismissed] = useState<string | null>(null);
 
-  const open = shouldShowNotice(notice, seen) && dismissed !== notice;
+  // Right after a sign-in the progress screen covers the console; the notice
+  // waits for it to lift instead of opening unseen underneath.
+  const entering = useLoginProgressRun() !== 0;
+
+  const open =
+    !entering && shouldShowNotice(notice, seen) && dismissed !== notice;
 
   function dismiss() {
     setDismissed(notice);

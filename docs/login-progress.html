@@ -1,0 +1,1561 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MLTVRS 登录后进度屏 Demo</title>
+  <!--
+    登录后进度屏的独立演示页（验收用），不依赖后端和登录，直接用浏览器打开。
+    实现在 src/components/login-progress.tsx、src/styles/login-progress.css、
+    src/lib/login-progress.ts。本页是它们的一比一拷贝：
+      - 第 2、4 段样式分别原样取自 src/styles/blip.css 与 src/styles/login-progress.css；
+      - 脚本第 1 段与 src/lib/login-progress.ts 的常量和算法相同；
+      - 脚本第 2 段生成的 DOM、品牌的移动方式与 React 组件相同。
+    改动实现时请同步本页。真实环境里「页面代码」「首屏请求」是真的在加载，
+    这里按所选场景用计时器模拟；登录页和控制台是简化的占位页面，只有品牌、
+    表单、侧栏、顶栏、页面区块这些参与转场的部分按真实位置和结构摆放。
+  -->
+  <style>
+    /* 与站点相同的层次：Tailwind 的 reset 在 base 层，组件样式在 components 层，
+       未分层的样式（相当于工具类）优先级最高。 */
+    @layer base, components;
+
+    /* ===== 1. 主题 token（取自 src/index.css，仅本页用到的部分） ===== */
+    :root {
+      --background: #f8f8f6;
+      --foreground: #1c1b18;
+      --muted-foreground: #57544d;
+      --muted: #f3f3f0;
+      --primary: #1c1b18;
+      --primary-foreground: #f8f7f4;
+      --sidebar: #f3f3f0;
+      --card: #fcfcfb;
+      --popover: #ffffff;
+      --border: #e9e8e4;
+      --sk-block-strong: #e3e2dd;
+      --sk-block-mid: #eaeae6;
+      --elev-float: 0 4px 12px -2px rgba(28, 27, 24, 0.06), 0 2px 6px -1px rgba(28, 27, 24, 0.04);
+      --fw-regular: 400;
+      --fw-medium: 500;
+      --fw-semibold: 580;
+      --ease-spring-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+      --ease-swift-fluid: cubic-bezier(0.32, 0.72, 0, 1);
+      --ease-swift-snappy: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-damped-collapse: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .dark {
+      --background: #0d0d0d;
+      --foreground: #f2f2f2;
+      --muted-foreground: #8a8a8a;
+      --muted: #222222;
+      --primary: #f2f2f2;
+      --primary-foreground: #0d0d0d;
+      --sidebar: #141414;
+      --card: #1a1a1a;
+      --popover: #202020;
+      --border: rgba(255, 255, 255, 0.055);
+      --sk-block-strong: #303030;
+      --sk-block-mid: #262626;
+      --elev-float: 0 8px 24px rgba(0, 0, 0, 0.42), 0 2px 6px rgba(0, 0, 0, 0.28);
+      --fw-regular: 360;
+      --fw-medium: 460;
+      --fw-semibold: 530;
+    }
+
+    @layer base {
+      *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+      html {
+        font-family: 'Geist Variable', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        line-height: 1.5;
+        -webkit-font-smoothing: subpixel-antialiased;
+      }
+      html.dark {
+        color-scheme: dark;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+      }
+      body {
+        background-color: var(--background);
+        color: var(--foreground);
+        font-weight: var(--fw-regular);
+        font-variant-numeric: tabular-nums;
+      }
+      svg { display: block; vertical-align: middle; }
+    }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    /* 品牌（components/app-brand.tsx 的 <AppBrand />；compact 是顶栏里的小号） */
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-mark { flex-shrink: 0; width: 42px; height: 42px; }
+    .brand.compact { gap: 10px; }
+    .brand.compact .brand-mark { width: 32px; height: 32px; }
+    .brand-name {
+      font-size: 16px;
+      line-height: 24px;
+      font-weight: var(--fw-semibold);
+      letter-spacing: 0.4px;
+    }
+
+    /* ===== 2. Blip —— src/styles/blip.css 原样 ===== */
+/* ==========================================================================
+   Blip — animated mascot logo (components/blip-logo.tsx, design: blip.html).
+   Light palette = assets/logo-light.svg, dark palette = assets/logo-dark.svg.
+   Scale origins use transform-box: fill-box (the viewBox starts at 20,20,
+   so view-box px origins would be offset).
+   ========================================================================== */
+
+@layer components {
+    .blip {
+        --blip-plate: #e9e8e4;
+        --blip-ink: #1c1b18;
+        --blip-crease: #e9e8e4;
+        --blip-eye: #fcfcfb;
+        --blip-echo-1: #57544d;
+        --blip-echo-2: #858177;
+        --blip-echo-1-opacity: 0.5;
+        --blip-echo-2-opacity: 0.32;
+        --blip-cx: -5px;
+        --blip-cy: 4px;
+        display: block;
+        overflow: visible;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+        --blip-settle: 650ms cubic-bezier(0.45, 0, 0.25, 1);
+        transform-origin: 50% 50%;
+        /* Leaving: slow, gentle settle back to rest. */
+        transition: transform var(--blip-settle);
+    }
+    .dark .blip {
+        --blip-plate: #222222;
+        --blip-ink: #f2f2f2;
+        --blip-crease: #222222;
+        --blip-eye: #141414;
+        --blip-echo-2: #c9ad7f;
+        --blip-echo-2-opacity: 0.38;
+        --blip-cx: -4px;
+        --blip-cy: 3px;
+    }
+    .blip[data-interactive="true"] {
+        cursor: pointer;
+    }
+    /* Static by default; wakes (enlarges + animates) after a 100ms hover
+       — data-active is set by blip-logo.tsx. */
+    .blip[data-active="true"] {
+        transform: scale(1.25);
+        /* Waking: quick spring pop. */
+        transition: transform 280ms var(--ease-spring-pop);
+    }
+
+    .blip g {
+        transform-box: fill-box;
+    }
+
+    .blip-plate {
+        fill: var(--blip-plate);
+    }
+    .blip-center {
+        transform: translate(var(--blip-cx), var(--blip-cy));
+    }
+    .blip-pop {
+        /* Squash from the feet. */
+        transform-origin: 50% 100%;
+    }
+
+    /* ---------------- Body ---------------- */
+    .blip-shape,
+    .blip-echo path {
+        stroke-width: 18;
+        stroke-linejoin: round;
+        stroke-linecap: round;
+    }
+    .blip-shape {
+        fill: var(--blip-ink);
+        stroke: var(--blip-ink);
+    }
+    .blip-crease {
+        fill: none;
+        stroke: var(--blip-crease);
+        stroke-linecap: round;
+    }
+    .blip-crease-smile {
+        stroke-width: 4.5;
+    }
+    .dark .blip-crease-minor {
+        display: none;
+    }
+    .dark .blip-crease-smile {
+        stroke-width: 5;
+    }
+
+    /* ---------------- Eyes ---------------- */
+    .blip-eye-fill {
+        fill: var(--blip-eye);
+    }
+    .blip-eye-stroke {
+        fill: none;
+        stroke: var(--blip-eye);
+        stroke-width: 5.5;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+    .blip-look {
+        transition: transform var(--blip-settle);
+    }
+    .blip[data-active="true"] .blip-look {
+        transition: transform 360ms var(--ease-spring-pop);
+    }
+    .blip-eyes {
+        transform-origin: 50% 50%;
+    }
+    .blip[data-active="true"] .blip-eyes {
+        animation: blip-eyes-in 320ms var(--ease-spring-pop);
+    }
+    .blip[data-active="true"]:is([data-state="idle"], [data-state="think"]) .blip-eyes > g {
+        transform-origin: 50% 50%;
+        animation: blip-blink 4s infinite 1s;
+    }
+
+    /* ---------------- Parallel-universe echoes ---------------- */
+    .blip-echo {
+        transition:
+            transform var(--blip-settle),
+            opacity var(--blip-settle);
+    }
+    .blip[data-active="true"] .blip-echo {
+        transition:
+            transform 420ms var(--ease-spring-pop),
+            opacity 260ms ease;
+    }
+    .blip-echo path {
+        fill: currentColor;
+        stroke: currentColor;
+    }
+    .blip-echo-1 {
+        color: var(--blip-echo-1);
+        opacity: var(--blip-echo-1-opacity);
+        transform: translate(7.5px, -6px);
+    }
+    .blip-echo-2 {
+        color: var(--blip-echo-2);
+        opacity: var(--blip-echo-2-opacity);
+        transform: translate(15px, -12px);
+    }
+    /* The dark artwork has a single, closer echo. */
+    .dark .blip-echo-1 {
+        display: none;
+    }
+    .dark .blip-echo-2 {
+        transform: translate(10px, -8px);
+    }
+
+    /* ---------------- Idle float ---------------- */
+    .blip[data-active="true"] .blip-float {
+        animation: blip-float 3s ease-in-out infinite;
+    }
+
+    /* ---------------- Awake: echoes fan out, eyes glance at them ---------------- */
+    .blip[data-active="true"] .blip-echo-1 {
+        transform: translate(12px, -10px);
+        opacity: calc(var(--blip-echo-1-opacity) + 0.1);
+    }
+    .blip[data-active="true"] .blip-echo-2 {
+        transform: translate(24px, -19px);
+    }
+    .dark .blip[data-active="true"] .blip-echo-2 {
+        transform: translate(17px, -14px);
+        opacity: 0.5;
+    }
+    .blip[data-active="true"] .blip-look {
+        transform: translate(3px, -2.5px);
+    }
+    /* Sleeping Blip only stirs: echoes peek, eyes stay shut. */
+    .blip[data-active="true"][data-state="sleep"] .blip-look {
+        transform: translate(0, -1px);
+    }
+
+    /* ---------------- States ---------------- */
+    .blip[data-active="true"][data-state="code"] .blip-float {
+        transform-origin: 50% 100%;
+        animation: blip-bounce 0.45s ease-in-out infinite;
+    }
+    .blip[data-active="true"][data-state="happy"] .blip-float {
+        transform-origin: 50% 100%;
+        animation: blip-hop 1.6s var(--ease-spring-pop) infinite;
+    }
+    .blip[data-active="true"][data-state="portal"] .blip-float {
+        animation: blip-glitch 0.5s steps(2) infinite;
+    }
+    .blip[data-active="true"][data-state="portal"] .blip-echo {
+        animation: blip-warp 0.5s steps(2) infinite;
+    }
+    .blip[data-active="true"][data-state="sleep"] .blip-float {
+        animation: blip-float 5s ease-in-out infinite;
+    }
+    .blip[data-state="sleep"] .blip-echo-1 {
+        transform: translate(3px, -2.5px);
+    }
+    .blip[data-state="sleep"] .blip-echo-2 {
+        transform: translate(6px, -5px);
+    }
+
+    @keyframes blip-float {
+        0%, 100% { translate: 0 2.5px; }
+        50% { translate: 0 -2.5px; }
+    }
+    @keyframes blip-blink {
+        0%, 92%, 100% { scale: 1 1; }
+        96% { scale: 1 0.08; }
+    }
+    @keyframes blip-eyes-in {
+        from { scale: 0.4; opacity: 0; }
+        to { scale: 1; opacity: 1; }
+    }
+    @keyframes blip-bounce {
+        0%, 100% { translate: 0 4px; scale: 1.04 0.96; }
+        50% { translate: 0 -6px; scale: 0.96 1.04; }
+    }
+    @keyframes blip-hop {
+        0%, 55%, 100% { translate: 0 0; scale: 1 1; }
+        10% { translate: 0 2px; scale: 1.06 0.94; }
+        28% { translate: 0 -9px; scale: 0.97 1.03; }
+        45% { translate: 0 1px; scale: 1.03 0.97; }
+    }
+    @keyframes blip-glitch {
+        0%, 100% { translate: 0 0; }
+        25% { translate: -4px 2px; }
+        50% { translate: 4px -2px; }
+        75% { translate: -2px -2px; }
+    }
+    @keyframes blip-warp {
+        0%, 100% { translate: 0 0; }
+        50% { translate: 5px -4px; }
+    }
+}
+
+    /* ===== 3. 动效 —— 取自 src/styles/motion.css ===== */
+    @layer components {
+      /* 页面区块依次升起（真实环境里每次切换页面都会播放）。 */
+      .page-view > * > * {
+        animation: page-section-enter 360ms var(--ease-swift-fluid) backwards;
+      }
+      .page-view > * > :nth-child(2) { animation-delay: 35ms; }
+      .page-view > * > :nth-child(3) { animation-delay: 70ms; }
+      .page-view > * > :nth-child(4) { animation-delay: 105ms; }
+      .page-view > * > :nth-child(5) { animation-delay: 140ms; }
+      .page-view > * > :nth-child(n + 6) { animation-delay: 175ms; }
+
+      .swap-value {
+        display: inline-block;
+        animation: swap-value-enter 280ms var(--ease-swift-fluid) backwards;
+      }
+    }
+    @keyframes page-section-enter {
+      from { opacity: 0; translate: 0 var(--page-enter-rise, 4px); }
+    }
+    @keyframes swap-item-enter {
+      from { opacity: 0; translate: 0 6px; }
+    }
+    @keyframes swap-value-enter {
+      from { opacity: 0; translate: 0 4px; filter: blur(2px); }
+    }
+    /* 登录、注册等页面之间切换时，表单离场的动作。 */
+    @keyframes auth-swap-out {
+      to { opacity: 0; filter: blur(4px); transform: translate3d(0, -8px, 0) scale(0.98); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-delay: 0ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        transition-delay: 0ms !important;
+      }
+    }
+
+    /* ===== 4. 进度屏 —— src/styles/login-progress.css 原样 ===== */
+/* ==========================================================================
+   Post-login progress screen (components/login-progress.tsx).
+   The brand sits where the sign-in page has it; the rest stands on one
+   baseline near the bottom edge:
+
+     [logo] MLTVRS
+
+     正在同步账户数据
+     ||||||||||||||||||||||| (Blip) · · · · · · · · · · · · · · ·     73
+
+   Only theme tokens are used (ink on --background, Blip's own palette from
+   styles/blip.css), so it follows light and dark like the rest of the site.
+   The track's --progress (0–1) is written every frame by the component.
+
+   Coming in:  the backdrop fades over the sign-in page, whose form lifts
+               away; the brand does not move; the bar's parts rise in.
+   Lifting:    the bar sinks away, the brand glides onto the console's own
+               (moved by the component) and the console's parts rise in.
+   docs/login-progress.html embeds a copy of this file; keep it in sync.
+   ========================================================================== */
+
+@layer components {
+    .login-progress {
+        --lp-runner-h: 36px;
+        /* Aspect of the runner's viewBox (138 × 118). */
+        --lp-runner-w: calc(var(--lp-runner-h) * 138 / 118);
+        /* Ticks and ground dots share one grid: a dot is a tick not yet grown. */
+        --lp-tick-pattern: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 6px);
+        /* One pixel of the percentage. */
+        --lp-px: 8px;
+
+        position: fixed;
+        inset: 0;
+        /* Above dialogs (z-50): nothing of the console shows until it lifts. */
+        z-index: 60;
+        color: var(--foreground);
+    }
+    /* The backdrop is its own layer, so the brand and the bar can move on
+       their own while it fades. Coming in, it must be opaque within
+       LOGIN_PROGRESS_COVER_MS (lib/login-progress.ts): that is when the page
+       underneath is allowed to change. */
+    .login-progress::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background-color: var(--background);
+        animation: login-progress-cover 300ms var(--ease-swift-fluid) backwards;
+        transition: opacity 240ms var(--ease-swift-fluid);
+    }
+
+    /* ---------------- Brand ----------------
+       Same place and size as on the signed-out pages (components/
+       auth-shell.tsx: px-4 py-4, from md px-10 py-[26px]), so it stays put
+       while the sign-in page turns into this screen. */
+    .login-progress-brand {
+        position: absolute;
+        top: 16px;
+        left: 16px;
+        /* Decoration only: the logo's hover and click stay asleep here. */
+        pointer-events: none;
+    }
+    @media (width >= 48rem) {
+        .login-progress-brand {
+            top: 26px;
+            left: 40px;
+        }
+    }
+
+    .login-progress-bar {
+        position: absolute;
+        inset-inline: 0;
+        bottom: 0;
+        display: flex;
+        align-items: flex-end;
+        gap: 28px;
+        padding: 0 40px calc(36px + env(safe-area-inset-bottom));
+        pointer-events: none;
+        /* Leaving: out of the way quickly. */
+        transition:
+            opacity 200ms var(--ease-swift-snappy),
+            translate 240ms var(--ease-swift-snappy);
+    }
+    /* Coming in, once the backdrop has mostly covered the sign-in page. */
+    .login-progress-bar > * {
+        animation: swap-item-enter 380ms var(--ease-swift-fluid) 120ms backwards;
+    }
+    .login-progress-bar > :nth-child(2) { animation-delay: 180ms; }
+
+    /* ---------------- Track ---------------- */
+    .login-progress-track {
+        --progress: 0;
+        position: relative;
+        flex: 1;
+        min-width: 0;
+        height: var(--lp-runner-h);
+    }
+    /* Ground: a faint dot where every tick will stand. */
+    .login-progress-track::before {
+        content: "";
+        position: absolute;
+        inset-inline: 0;
+        bottom: 0;
+        height: 2px;
+        background-image: var(--lp-tick-pattern);
+        opacity: 0.2;
+        /* Drawn from the left, ahead of Blip. */
+        animation: login-progress-draw 700ms var(--ease-swift-fluid) 180ms backwards;
+    }
+    /* Ticks are revealed up to just behind Blip, leaving room for its echoes. */
+    .login-progress-ticks {
+        position: absolute;
+        inset-inline: 0;
+        bottom: 0;
+        height: 12px;
+        background-image: var(--lp-tick-pattern);
+        clip-path: inset(0 calc(100% - var(--progress) * (100% - var(--lp-runner-w)) + 9px) 0 0);
+    }
+    .login-progress-label {
+        position: absolute;
+        left: 0;
+        bottom: calc(100% + 10px);
+        font-size: 13px;
+        line-height: 1;
+        white-space: nowrap;
+        color: var(--muted-foreground);
+    }
+
+    /* ---------------- Blip ----------------
+       The rail is as wide as Blip's travel, so moving it by its own width
+       times --progress takes Blip from the left end to the right end. */
+    .login-progress-rail {
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        width: calc(100% - var(--lp-runner-w));
+        translate: calc(var(--progress) * 100%) 0;
+        will-change: translate;
+    }
+    .login-progress-rail .login-progress-runner {
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        width: var(--lp-runner-w);
+        height: var(--lp-runner-h);
+        /* Pops out of the ground, from the feet. */
+        transform-origin: 50% 100%;
+        animation: login-progress-pop 420ms var(--ease-spring-pop) 160ms backwards;
+    }
+    /* Running: hop from the feet, eyes on the road, echoes trailing behind. */
+    .login-progress-hop {
+        transform-origin: 50% 100%;
+        animation: login-progress-run 400ms infinite;
+    }
+    .login-progress-runner .blip-eyes {
+        animation: blip-eyes-in 320ms var(--ease-spring-pop);
+    }
+    .login-progress-runner .blip-echo {
+        transition: transform 420ms var(--ease-spring-pop);
+    }
+    .login-progress:not([data-done="true"]) .login-progress-runner .blip-look {
+        transform: translate(4px, 0);
+    }
+    .login-progress:not([data-done="true"]) .login-progress-runner .blip-echo-1 {
+        transform: translate(-14px, -3px);
+    }
+    .login-progress:not([data-done="true"]) .login-progress-runner .blip-echo-2 {
+        transform: translate(-28px, -6px);
+    }
+    .dark .login-progress:not([data-done="true"]) .login-progress-runner .blip-echo-2 {
+        transform: translate(-20px, -4px);
+    }
+    /* Arrived: one happy hop while the echoes swing back into the logo's
+       pose (their resting transforms in styles/blip.css). */
+    .login-progress[data-done="true"] .login-progress-hop {
+        animation: login-progress-arrive 560ms var(--ease-spring-pop);
+    }
+
+    /* ---------------- Percentage ----------------
+       Always as wide as "100", right-aligned, so the track never resizes. */
+    .login-progress-number {
+        display: flex;
+        flex: none;
+        justify-content: flex-end;
+        gap: calc(var(--lp-px) * 0.8);
+        width: calc(var(--lp-px) * (3 * 4.4 + 2 * 0.8));
+    }
+    /* 4 × 7 pixels plus the rounding stroke (0.2 on every side). */
+    .login-progress-number svg {
+        width: calc(var(--lp-px) * 4.4);
+        height: calc(var(--lp-px) * 7.4);
+        fill: currentColor;
+        stroke: currentColor;
+        stroke-width: 0.4;
+        stroke-linejoin: round;
+    }
+
+    /* On the dark ramp the bright figures get a faint glow. */
+    .dark .login-progress-number,
+    .dark .login-progress-runner {
+        filter: drop-shadow(0 0 12px rgb(255 255 255 / 0.2));
+    }
+
+    /* Phones: the same row, tighter. */
+    @media (width < 40rem) {
+        .login-progress {
+            --lp-px: 6px;
+        }
+        .login-progress-bar {
+            gap: 20px;
+            padding: 0 16px calc(24px + env(safe-area-inset-bottom));
+        }
+    }
+
+    /* ---------------- Lifting ----------------
+       The component hides nothing itself: it sets data-leaving, moves the
+       brand, and removes the screen LEAVE_MS later. */
+    .login-progress[data-leaving="true"] {
+        pointer-events: none;
+    }
+    .login-progress[data-leaving="true"]::before {
+        opacity: 0;
+    }
+    .login-progress[data-leaving="true"] .login-progress-bar {
+        opacity: 0;
+        translate: 0 12px;
+    }
+
+    /* ---------------- The pages on either side ----------------
+       Sign-in page: the form lifts away as the screen comes in, the way it
+       does between the signed-out pages (auth-swap-out, styles/motion.css). */
+    :root:has(.login-progress) :is(.auth-swap, .auth-swap-footer) {
+        animation: auth-swap-out 220ms var(--ease-damped-collapse) both;
+    }
+
+    /* Console: the page mounts under the screen, so its sections hold their
+       entrance (styles/motion.css .page-view) until the screen lifts … */
+    :root:has(.login-progress:not([data-leaving="true"])) .page-view > * > * {
+        animation-play-state: paused;
+    }
+    /* … then play it larger and slower, one after another. The last one ends
+       320 + 500ms after the lift starts: LEAVE_MS in the component covers
+       it, so nothing here is cut short when the screen is removed. */
+    :root:has(.login-progress[data-leaving="true"]) .page-view > * > * {
+        --page-enter-rise: 14px;
+        animation-duration: 500ms;
+        animation-delay: 100ms;
+    }
+    :root:has(.login-progress[data-leaving="true"]) .page-view > * > :nth-child(2) { animation-delay: 155ms; }
+    :root:has(.login-progress[data-leaving="true"]) .page-view > * > :nth-child(3) { animation-delay: 210ms; }
+    :root:has(.login-progress[data-leaving="true"]) .page-view > * > :nth-child(4) { animation-delay: 265ms; }
+    :root:has(.login-progress[data-leaving="true"]) .page-view > * > :nth-child(n + 5) { animation-delay: 320ms; }
+    /* The shell comes in around it: the rail's items from the left, the
+       phone header from above. Their logo is where the brand is landing. */
+    :root:has(.login-progress[data-leaving="true"]) :is(.rail-content > nav, .rail-footer) {
+        animation: login-progress-rail-enter 440ms var(--ease-swift-fluid) 60ms backwards;
+    }
+    :root:has(.login-progress[data-leaving="true"]) .rail-footer {
+        animation-delay: 140ms;
+    }
+    :root:has(.login-progress[data-leaving="true"]) [data-slot="site-header"] {
+        animation: login-progress-header-enter 440ms var(--ease-swift-fluid) backwards;
+    }
+
+    @keyframes login-progress-cover {
+        from { opacity: 0; }
+    }
+    @keyframes login-progress-draw {
+        from { clip-path: inset(0 100% 0 0); }
+        to { clip-path: inset(0); }
+    }
+    @keyframes login-progress-pop {
+        from {
+            opacity: 0;
+            scale: 0.3;
+        }
+    }
+    @keyframes login-progress-rail-enter {
+        from {
+            opacity: 0;
+            translate: -10px 0;
+        }
+    }
+    @keyframes login-progress-header-enter {
+        from {
+            opacity: 0;
+            translate: 0 -8px;
+        }
+    }
+
+    @keyframes login-progress-run {
+        0%, 100% {
+            translate: 0 0;
+            scale: 1.07 0.9;
+            animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+        }
+        50% {
+            translate: 0 -20px;
+            scale: 0.96 1.05;
+            animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.3);
+        }
+    }
+    @keyframes login-progress-arrive {
+        0% { translate: 0 0; scale: 1.1 0.86; }
+        40% { translate: 0 -30px; scale: 0.95 1.07; }
+        75% { translate: 0 0; scale: 1.05 0.94; }
+        100% { translate: 0 0; scale: 1 1; }
+    }
+}
+
+    /* ===== 5. 仅演示页使用：占位的登录页与控制台、控制面板 ===== */
+    /* 登录页（components/auth-shell.tsx 的简化版）。品牌的位置和尺寸与真实页面
+       一致：手机 16/16，768px 起 40/26；1024px 起分两栏，品牌在左栏。 */
+    .demo-login { display: grid; min-height: 100vh; min-height: 100svh; }
+    .demo-login-aside {
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+      background-color: color-mix(in oklab, var(--muted) 50%, transparent);
+    }
+    .demo-login-col { display: flex; flex-direction: column; min-height: 100vh; min-height: 100svh; }
+    .demo-login-head { display: flex; align-items: center; justify-content: space-between; padding: 16px; }
+    .demo-login-aside .demo-login-head { padding: 26px 40px; }
+    .demo-toggle { flex-shrink: 0; width: 36px; height: 36px; border-radius: 9999px; background-color: var(--card); }
+    .demo-login-art {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 40px;
+      padding: 0 40px;
+      color: var(--muted-foreground);
+      font-size: 12px;
+    }
+    .demo-login-art svg { width: min(220px, 50%); }
+    .demo-login-foot { padding: 24px 40px; color: var(--muted-foreground); font-size: 12px; }
+    .demo-login-col .demo-login-foot { display: flex; justify-content: center; padding: 24px 16px; font-size: 14px; }
+    .demo-login-col .demo-login-foot b { color: var(--foreground); font-weight: var(--fw-medium); }
+    .demo-login-main { display: flex; flex: 1; align-items: center; justify-content: center; padding: 24px; }
+    .auth-swap { display: flex; flex-direction: column; gap: 40px; width: 100%; max-width: 384px; }
+    .auth-swap h1 { font-size: 36px; line-height: 40px; font-weight: 700; letter-spacing: -0.8px; text-align: center; }
+    .auth-swap form { display: flex; flex-direction: column; gap: 32px; }
+    .auth-swap label { display: flex; flex-direction: column; gap: 8px; font-size: 15px; line-height: 1.4; font-weight: var(--fw-medium); }
+    .auth-swap input {
+      height: 40px;
+      border: 0;
+      border-bottom: 1px solid color-mix(in oklab, var(--foreground) 25%, transparent);
+      border-radius: 0;
+      outline: none;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      font-size: 14px;
+      font-weight: var(--fw-regular);
+      transition: border-color 160ms, opacity 160ms;
+    }
+    .auth-swap input:focus { border-color: var(--foreground); }
+    .auth-swap input:disabled { opacity: 0.5; }
+    .demo-login-submit {
+      display: grid;
+      place-items: center;
+      height: 48px;
+      margin-top: 8px;
+      border: 0;
+      border-radius: 9999px;
+      background-color: var(--primary);
+      color: var(--primary-foreground);
+      font: inherit;
+      font-size: 15px;
+      font-weight: var(--fw-medium);
+      cursor: pointer;
+      transition: scale 240ms var(--ease-swift-snappy), opacity 150ms var(--ease-swift-snappy);
+    }
+    .demo-login-submit:active { scale: 0.98; }
+    .demo-login-submit:focus-visible { outline: 2px solid color-mix(in oklab, var(--foreground) 35%, transparent); outline-offset: 2px; }
+    .demo-login-submit:disabled { opacity: 0.5; cursor: default; }
+    .demo-login-submit > span {
+      grid-area: 1 / 1;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: opacity 150ms var(--ease-swift-snappy);
+    }
+    .demo-login-submit .busy,
+    .demo-login-submit:disabled .idle { opacity: 0; }
+    .demo-login-submit:disabled .busy { opacity: 1; }
+    .demo-spinner {
+      width: 14px;
+      height: 14px;
+      border: 2px solid currentColor;
+      border-top-color: transparent;
+      border-radius: 9999px;
+      animation: demo-spin 800ms linear infinite;
+    }
+    @keyframes demo-spin { to { rotate: 360deg; } }
+    @media (width >= 48rem) {
+      .demo-login-head { padding: 26px 40px; }
+      .demo-login-main { padding: 40px; }
+      .demo-login-col .demo-login-foot { padding-inline: 40px; }
+    }
+    @media (width >= 64rem) {
+      .demo-login { grid-template-columns: 1fr 1fr; }
+      .demo-login-aside { display: flex; }
+      .demo-login-col .demo-login-head { justify-content: flex-end; }
+      .demo-login-col .brand { display: none; }
+    }
+
+    /* 控制台（layouts/app-layout.tsx 的简化版）。侧栏 Logo、手机顶栏品牌的位置与
+       真实页面一致；进度屏样式里针对控制台的选择器（.rail-content > nav、
+       .rail-footer、[data-slot="site-header"]、.page-view）在这里同样命中。 */
+    .demo-console { display: flex; min-height: 100vh; min-height: 100svh; }
+    .demo-rail {
+      display: flex;
+      flex-direction: column;
+      width: 64px;
+      flex-shrink: 0;
+      background-color: var(--sidebar);
+      box-shadow: inset -1px 0 0 var(--border);
+    }
+    .demo-rail-brand { padding: 13px 11px; }
+    .demo-rail nav { display: flex; flex: 1; flex-direction: column; align-items: center; gap: 20px; padding-top: 12px; }
+    .demo-rail .rail-footer { display: flex; justify-content: center; padding: 16px 0; }
+    .demo-col { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+    .demo-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      height: 56px;
+      flex-shrink: 0;
+      padding: 0 48px 0 16px;
+      background-color: color-mix(in oklab, var(--background) 82%, transparent);
+      backdrop-filter: blur(12px);
+    }
+    .demo-main {
+      width: 100%;
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 26px 40px 48px;
+    }
+    .demo-main > div { display: flex; flex-direction: column; gap: 24px; }
+    .demo-block { border-radius: 8px; background-color: var(--sk-block-mid); }
+    .demo-block.strong { background-color: var(--sk-block-strong); }
+    .demo-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; }
+    .demo-split { display: grid; grid-template-columns: 2fr 1fr; gap: 24px; }
+    .demo-card {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding: 20px;
+      border-radius: 30px;
+      background-color: var(--card);
+    }
+    .demo-card.tall {
+      align-items: center;
+      justify-content: center;
+      min-height: 260px;
+      color: var(--muted-foreground);
+      font-size: 13px;
+      text-align: center;
+    }
+    @media (width < 48rem) {
+      .demo-rail { display: none; }
+      .demo-header { display: flex; }
+      .demo-main { padding: 16px 16px 40px; }
+      .demo-stats { grid-template-columns: repeat(2, 1fr); gap: 16px; }
+      .demo-split { grid-template-columns: 1fr; }
+    }
+
+    .demo-panel {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: max-content;
+      max-width: calc(100vw - 24px);
+      padding: 8px;
+      border-radius: 18px;
+      background-color: var(--popover);
+      box-shadow: var(--elev-float), 0 0 0 1px var(--border);
+      font-size: 13px;
+      line-height: 1;
+      translate: -50% 0;
+      transition:
+        opacity 180ms var(--ease-swift-snappy),
+        translate 240ms var(--ease-swift-snappy),
+        visibility 0ms;
+    }
+    .demo-panel[data-hidden="true"] {
+      opacity: 0;
+      visibility: hidden;
+      translate: -50% -12px;
+      transition:
+        opacity 130ms var(--ease-swift-snappy),
+        translate 150ms var(--ease-swift-snappy),
+        visibility 0ms linear 150ms;
+    }
+    .demo-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; }
+    .demo-panel button {
+      height: 30px;
+      padding: 0 12px;
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 160ms var(--ease-swift-snappy), scale 240ms var(--ease-swift-snappy);
+    }
+    .demo-panel button:hover { background-color: color-mix(in oklab, var(--foreground) 6%, transparent); }
+    .demo-panel button:active { scale: 0.97; }
+    .demo-panel button:focus-visible { outline: 2px solid color-mix(in oklab, var(--foreground) 35%, transparent); outline-offset: 1px; }
+    .demo-panel .demo-primary {
+      background-color: var(--foreground);
+      color: var(--background);
+      font-weight: var(--fw-medium);
+    }
+    .demo-panel .demo-primary:hover { background-color: color-mix(in oklab, var(--foreground) 86%, var(--background)); }
+    .demo-seg {
+      display: flex;
+      padding: 2px;
+      border-radius: 12px;
+      background-color: color-mix(in oklab, var(--foreground) 5%, transparent);
+    }
+    .demo-seg button { height: 26px; padding: 0 10px; color: var(--muted-foreground); }
+    .demo-seg button[aria-pressed="true"] {
+      background-color: var(--popover);
+      color: var(--foreground);
+      box-shadow: 0 0 0 1px var(--border);
+    }
+    .demo-scrub { display: flex; align-items: center; gap: 8px; padding: 0 6px; color: var(--muted-foreground); }
+    .demo-scrub input { width: 132px; accent-color: var(--foreground); }
+    .demo-scrub output { width: 4ch; color: var(--foreground); text-align: right; }
+    .demo-note { padding: 2px 6px 3px; color: var(--muted-foreground); font-size: 12px; line-height: 1.5; text-align: center; }
+    .demo-note b { color: var(--foreground); font-weight: var(--fw-medium); }
+    .demo-note kbd { padding: 0 4px; border-radius: 4px; background-color: color-mix(in oklab, var(--foreground) 7%, transparent); font: inherit; }
+    /* 面板隐藏后留一个小把手，触屏上也能找回面板。 */
+    .demo-handle {
+      position: fixed;
+      top: 0;
+      left: 50%;
+      z-index: 100;
+      width: 72px;
+      height: 22px;
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+      translate: -50% 0;
+    }
+    .demo-handle::after {
+      content: "";
+      position: absolute;
+      top: 8px;
+      left: 18px;
+      width: 36px;
+      height: 4px;
+      border-radius: 4px;
+      background-color: var(--foreground);
+      opacity: 0.18;
+      transition: opacity 160ms;
+    }
+    .demo-handle:hover::after { opacity: 0.45; }
+    .demo-handle[hidden] { display: none; }
+  </style>
+  <!-- Geist Variable（拉丁子集，SIL OFL），与站点同一字体，内嵌以便离线打开。 -->
+  <style>
+    @font-face {
+      font-family: 'Geist Variable';
+      font-style: normal;
+      font-display: swap;
+      font-weight: 100 900;
+      src: url(data:font/woff2;base64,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) format('woff2-variations');
+    }
+  </style>
+</head>
+<body>
+  <!-- 进度屏下面的页面：先是登录页，「页面代码」加载完后换成控制台（相当于路由跳转）。 -->
+  <div id="page-slot"></div>
+
+  <!-- 进度屏挂在这里（真实环境挂在路由根布局上，覆盖整个页面）。 -->
+  <div id="screen-slot"></div>
+
+  <div class="demo-panel" id="panel">
+    <div class="demo-row">
+      <button type="button" class="demo-primary" id="replay" title="回到登录页并自动点击登录（空格）">▶ 重播</button>
+      <div class="demo-seg" id="scenario" role="group" aria-label="网络场景">
+        <button type="button" data-value="normal" title="页面代码 0.18s、首屏请求 0.52s 就绪">常规</button>
+        <button type="button" data-value="slowPage" title="页面代码 2s 才加载完">页面慢</button>
+        <button type="button" data-value="slowData" title="首屏请求 2s 才返回">数据慢</button>
+        <button type="button" data-value="stuck" title="首屏请求一直不返回：页面出现 2.5s 后放行">数据超时</button>
+      </div>
+      <div class="demo-seg" id="speed" role="group" aria-label="播放速度">
+        <button type="button" data-value="1">1×</button>
+        <button type="button" data-value="0.5">0.5×</button>
+        <button type="button" data-value="0.25">0.25×</button>
+      </div>
+      <div class="demo-seg" id="theme" role="group" aria-label="主题">
+        <button type="button" data-value="light">浅色</button>
+        <button type="button" data-value="dark">深色</button>
+      </div>
+      <label class="demo-scrub">
+        定格
+        <input type="range" id="scrub" min="0" max="100" step="1" value="27" aria-label="定格在指定进度">
+        <output id="scrub-value" for="scrub">—</output>
+      </label>
+      <button type="button" id="hide" title="隐藏面板（H）">隐藏</button>
+    </div>
+    <div class="demo-note" id="status"></div>
+    <div class="demo-note">点登录页上的<b>「登录控制台」</b>亲手走一遍 · <kbd>空格</kbd> 重播 · <kbd>T</kbd> 主题 · <kbd>H</kbd> 隐藏面板 · 缩窄窗口看手机布局</div>
+  </div>
+  <button type="button" class="demo-handle" id="handle" aria-label="显示面板" hidden></button>
+
+  <script>
+    (() => {
+      "use strict"
+
+      // ===== 1. 进度逻辑 —— 与 src/lib/login-progress.ts 相同的常量和算法 =====
+
+      /** 请求需要连续空闲这么久才算结束（页面的请求常常一个接一个）。 */
+      const QUIET_MS = 150
+      /** 页面出现这么久后数据仍未就绪：放行，交给页面自己的骨架屏。 */
+      const DATA_WAIT_MS = 2500
+      /** 无论如何不会把控制台挡住超过这么久。 */
+      const MAX_MS = 8000
+      /** 进度屏盖严登录页所需的时间（背景淡入 300ms 再留一帧）。在这之前不跳转，
+          否则控制台会从半透明的背景后面透出来；等待期间页面代码和首屏数据照常加载。 */
+      const LOGIN_PROGRESS_COVER_MS = 320
+
+      function createPhaseTracker(startedAt) {
+        let arrivedAt = null
+        let quietSince = null
+        let done = false
+        return (now, arrived, fetching) => {
+          if (done) return "done"
+          if (arrived && arrivedAt === null) arrivedAt = now
+          if (!arrived || fetching) quietSince = null
+          else if (quietSince === null) quietSince = now
+          done =
+            (quietSince !== null && now - quietSince >= QUIET_MS) ||
+            (arrivedAt !== null && now - arrivedAt >= DATA_WAIT_MS) ||
+            now - startedAt >= MAX_MS
+          if (done) return "done"
+          return arrived ? "data" : "route"
+        }
+      }
+
+      /** 等待期间，进度条向一个永远到不了的上限逼近。 */
+      const WAITING = {
+        route: { ceiling: 0.42, tau: 380 },
+        data: { ceiling: 0.9, tau: 520 },
+      }
+      /** 全部就绪后：三分之二秒跑完整条。 */
+      const FINISH_SPEED = 1.5 / 1000
+      /** 速度变化用这么久缓过去。 */
+      const SPEED_EASE_MS = 80
+
+      function advanceBar(bar, phase, dt) {
+        const ceiling = phase === "done" ? 1 : WAITING[phase].ceiling
+        const wanted =
+          phase === "done"
+            ? FINISH_SPEED
+            : Math.max(0, ceiling - bar.progress) / WAITING[phase].tau
+        const velocity =
+          bar.velocity + (wanted - bar.velocity) * (1 - Math.exp(-dt / SPEED_EASE_MS))
+        const progress = Math.max(
+          bar.progress,
+          Math.min(ceiling, bar.progress + velocity * dt)
+        )
+        return { progress, velocity }
+      }
+
+      function progressStage(progress) {
+        if (progress >= 1) return 2
+        return progress > WAITING.route.ceiling ? 1 : 0
+      }
+
+      // ===== 2. 视图 —— 与 src/components/login-progress.tsx 渲染的 DOM 相同 =====
+      const STAGES = ["正在开启传送门", "正在同步账户数据", "抵达控制台"]
+      /** 100% 时 Blip 跳一下，然后才揭开。 */
+      const HOLD_MS = 300
+      /** 揭开：直到控制台的入场动画全部播完，与样式里 "Lifting" 一段的时长一致。 */
+      const LEAVE_MS = 850
+      /** 品牌在两个页面的位置之间滑动的时长。 */
+      const BRAND_MS = 460
+      /** 没有落点的部分（收起的侧栏没有文字）直接淡出。 */
+      const BRAND_FADE_MS = 220
+      /** --ease-swift-fluid：脚本动画读不到 CSS 变量。 */
+      const SWIFT_FLUID = "cubic-bezier(0.32, 0.72, 0, 1)"
+      const MAX_FRAME_MS = 50
+
+      /** 把位于 from 的元素画到 to 上所需的 transform（src/lib/login-progress.ts 的 brandFlight）。 */
+      const px = (value) => `${Math.round(value * 100) / 100}px`
+      function brandFlight(from, to) {
+        const x = to.left + to.width / 2 - (from.left + from.width / 2)
+        const y = to.top + to.height / 2 - (from.top + from.height / 2)
+        const scale = from.width > 0 ? to.width / from.width : 1
+        return `translate(${px(x)}, ${px(y)}) scale(${Math.round(scale * 1e4) / 1e4})`
+      }
+
+      /** 4×7 像素数字，自上而下逐行；每个像素是一个正方形子路径。 */
+      const DIGITS = [
+        "1111 1001 1001 1001 1001 1001 1111",
+        "0010 0110 0010 0010 0010 0010 0111",
+        "1111 0001 0001 1111 1000 1000 1111",
+        "1111 0001 0001 1111 0001 0001 1111",
+        "1001 1001 1001 1111 0001 0001 0001",
+        "1111 1000 1000 1111 0001 0001 1111",
+        "1111 1000 1000 1111 1001 1001 1111",
+        "1111 0001 0001 0001 0001 0001 0001",
+        "1111 1001 1001 1111 1001 1001 1111",
+        "1111 1001 1001 1111 0001 0001 1111",
+      ].map((rows) =>
+        rows
+          .split(" ")
+          .flatMap((row, y) =>
+            Array.from(row, (bit, x) => (bit === "1" ? `M${x} ${y}h1v1h-1z` : ""))
+          )
+          .join("")
+      )
+
+      // Blip（components/blip-logo.tsx）
+      const BLIP_BODY =
+        "M 76 70 H 100 V 84 H 140 V 70 H 164 V 98 H 180 V 140 H 164 V 170 H 138 V 152 H 102 V 170 H 76 V 140 H 60 V 98 H 76 Z"
+      const BLIP_PLATE =
+        "M 62,20 H 178 C 202,20 220,38 220,62 V 178 C 220,202 202,220 178,220 H 62 C 38,220 20,202 20,178 V 62 C 20,38 38,20 62,20 Z"
+      const BLIP_EYES = {
+        idle: `<g class="blip-eye-fill"><rect x="86" y="103" width="16" height="22" rx="6"/><rect x="138" y="103" width="16" height="22" rx="6"/></g>`,
+        code: `<g class="blip-eye-stroke"><polyline points="87,106 99,114 87,122"/><polyline points="153,106 141,114 153,122"/></g>`,
+        happy: `<g class="blip-eye-stroke"><path d="M 85 118 Q 94 105 103 118"/><path d="M 137 118 Q 146 105 155 118"/></g>`,
+      }
+      const blipEyes = (state) => `<g class="blip-eyes">${BLIP_EYES[state]}</g>`
+      const blipBody = (state) => `
+        <g class="blip-body">
+          <path d="${BLIP_BODY}" class="blip-shape"/>
+          <path d="M 76 73 Q 86 68 95 73" class="blip-crease blip-crease-minor" stroke-width="3.5"/>
+          <path d="M 76 135 Q 84 141 92 137" class="blip-crease blip-crease-minor" stroke-width="4"/>
+          <path d="M 148 137 Q 156 141 164 135" class="blip-crease blip-crease-minor" stroke-width="4"/>
+          <path d="M 104 144 Q 120 155 136 144" class="blip-crease blip-crease-smile"/>
+          <g class="blip-look">${blipEyes(state)}</g>
+        </g>`
+      const blipEchoes = `
+        <g class="blip-echo blip-echo-2"><path d="${BLIP_BODY}"/></g>
+        <g class="blip-echo blip-echo-1"><path d="${BLIP_BODY}"/></g>`
+
+      const blipLogo = `
+        <svg viewBox="20 20 200 200" focusable="false" class="blip brand-mark" data-state="idle" data-active="false">
+          <path d="${BLIP_PLATE}" class="blip-plate"/>
+          <g class="blip-center"><g class="blip-pop"><g class="blip-float">${blipEchoes}${blipBody("idle")}</g></g></g>
+        </svg>`
+      /** components/app-brand.tsx 的 <AppBrand />：data-brand / data-brand-name 供进度屏找到它。 */
+      const brand = (className = "") => `
+        <span class="brand ${className}" aria-label="MLTVRS" data-brand>
+          ${blipLogo}
+          <span class="brand-name" data-brand-name>MLTVRS</span>
+        </span>`
+
+      const SCREEN = `
+        <div class="login-progress" data-done="false" data-leaving="false" role="status">
+          <span class="sr-only">正在进入控制台</span>
+          ${brand("login-progress-brand")}
+          <div class="login-progress-bar" aria-hidden="true">
+            <div class="login-progress-track">
+              <span class="login-progress-label swap-value">${STAGES[0]}</span>
+              <span class="login-progress-ticks"></span>
+              <span class="login-progress-rail">
+                <svg viewBox="51 61 138 118" focusable="false" class="blip login-progress-runner">
+                  <g class="login-progress-hop">${blipEchoes}${blipBody("code")}</g>
+                </svg>
+              </span>
+            </div>
+            <span class="login-progress-number"></span>
+          </div>
+        </div>`
+
+      // 进度屏下面的两个页面（简化的占位版本）
+      const LOGIN = `
+        <div class="demo-login">
+          <aside class="demo-login-aside">
+            <header class="demo-login-head">${brand()}</header>
+            <div class="demo-login-art">
+              <svg viewBox="51 61 138 118" focusable="false" class="blip"><g>${blipEchoes}${blipBody("idle")}</g></svg>
+              <p>真实登录页这里是吉祥物插画</p>
+            </div>
+            <footer class="demo-login-foot">© 2026 MLTVRS</footer>
+          </aside>
+          <div class="demo-login-col">
+            <header class="demo-login-head">${brand()}<span class="demo-toggle"></span></header>
+            <main class="demo-login-main">
+              <div class="auth-swap">
+                <h1>欢迎回来！</h1>
+                <form>
+                  <label>用户名<input name="username" value="demo" autocomplete="off" placeholder="输入用户名或邮箱"></label>
+                  <label>密码<input name="password" type="password" value="password" autocomplete="off" placeholder="输入你的密码"></label>
+                  <button type="submit" class="demo-login-submit">
+                    <span class="idle">登录控制台 →</span>
+                    <span class="busy"><i class="demo-spinner"></i>正在登录…</span>
+                  </button>
+                </form>
+              </div>
+            </main>
+            <footer class="demo-login-foot"><p class="auth-swap-footer">还没有账号？ <b>注册</b></p></footer>
+          </div>
+        </div>`
+
+      const CONSOLE = `
+        <div class="demo-console" aria-hidden="true">
+          <aside class="demo-rail rail-content">
+            <div class="demo-rail-brand" data-brand>${blipLogo}</div>
+            <nav>
+              <div class="demo-block strong" style="width: 32px; height: 32px;"></div>
+              <div class="demo-block" style="width: 32px; height: 32px;"></div>
+              <div class="demo-block" style="width: 32px; height: 32px;"></div>
+              <div class="demo-block" style="width: 32px; height: 32px;"></div>
+              <div class="demo-block" style="width: 32px; height: 32px;"></div>
+              <div class="demo-block" style="width: 32px; height: 32px;"></div>
+            </nav>
+            <div class="rail-footer"><div class="demo-block strong" style="width: 32px; height: 32px; border-radius: 9999px;"></div></div>
+          </aside>
+          <div class="demo-col">
+            <header class="demo-header" data-slot="site-header">
+              <span class="demo-block" style="width: 36px; height: 36px; margin-left: -4px; flex-shrink: 0;"></span>
+              ${brand("compact")}
+              <span class="demo-toggle" style="margin-left: auto;"></span>
+            </header>
+            <main class="demo-main page-view">
+              <div>
+                <div class="demo-block strong" style="width: 208px; height: 28px; margin: 8px 0 6px;"></div>
+                <div class="demo-stats">
+                  <div class="demo-card"><div class="demo-block strong" style="width: 60%; height: 26px;"></div><div class="demo-block" style="width: 40%; height: 14px;"></div></div>
+                  <div class="demo-card"><div class="demo-block strong" style="width: 52%; height: 26px;"></div><div class="demo-block" style="width: 34%; height: 14px;"></div></div>
+                  <div class="demo-card"><div class="demo-block strong" style="width: 38%; height: 26px;"></div><div class="demo-block" style="width: 46%; height: 14px;"></div></div>
+                  <div class="demo-card"><div class="demo-block strong" style="width: 24%; height: 26px;"></div><div class="demo-block" style="width: 36%; height: 14px;"></div></div>
+                </div>
+                <div class="demo-split">
+                  <div class="demo-card tall">控制台占位<br>真实环境里，这里是已经加载完成的总览页</div>
+                  <div class="demo-card"><div class="demo-block strong" style="width: 46%; height: 20px;"></div><div class="demo-block" style="width: 82%; height: 14px;"></div><div class="demo-block" style="width: 70%; height: 14px;"></div><div class="demo-block" style="width: 76%; height: 14px;"></div></div>
+                </div>
+                <div class="demo-card"><div class="demo-block strong" style="width: 120px; height: 20px;"></div><div class="demo-block" style="width: 55%; height: 14px;"></div></div>
+              </div>
+            </main>
+          </div>
+        </div>`
+
+      const slot = document.getElementById("screen-slot")
+      const pageSlot = document.getElementById("page-slot")
+
+      /** 每次播放都重新挂载，和真实组件按登录次数重建一样。 */
+      function mount() {
+        slot.innerHTML = SCREEN
+        const root = slot.firstElementChild
+        const view = {
+          root,
+          track: root.querySelector(".login-progress-track"),
+          label: root.querySelector(".login-progress-label"),
+          look: root.querySelector(".login-progress-runner .blip-look"),
+          number: root.querySelector(".login-progress-number"),
+          percent: -1,
+          stage: 0,
+        }
+        render(view, 0)
+        return view
+      }
+
+      function render(view, progress) {
+        view.track.style.setProperty("--progress", progress.toFixed(4))
+
+        const percent = Math.floor(progress * 100)
+        if (percent !== view.percent) {
+          view.percent = percent
+          view.number.innerHTML = Array.from(String(percent), (digit) =>
+            `<svg viewBox="-0.2 -0.2 4.4 7.4" focusable="false"><path d="${DIGITS[digit]}"/></svg>`
+          ).join("")
+        }
+
+        const stage = progressStage(progress)
+        if (stage === view.stage) return
+        const wasDone = view.stage === 2
+        view.stage = stage
+        // 换一个新元素（相当于 React 的 key），文案的切换动画才会重播。
+        const label = view.label.cloneNode(false)
+        label.textContent = STAGES[stage]
+        view.label.replaceWith(label)
+        view.label = label
+        // 到达：换成笑眼；data-done 让回声归位并触发到达的那一跳。
+        const done = stage === 2
+        if (done !== wasDone) {
+          view.root.dataset.done = String(done)
+          view.look.innerHTML = blipEyes(done ? "happy" : "code")
+        }
+      }
+
+      /** 品牌的两个部分：Logo 和文字，都在某个 [data-brand] 里。 */
+      const BRAND_PARTS = [".blip", "[data-brand-name]"]
+
+      function isShown(part) {
+        return (
+          !!part &&
+          part.getClientRects().length > 0 &&
+          getComputedStyle(part).opacity !== "0"
+        )
+      }
+
+      /**
+       * 让进度屏的品牌从下面页面的品牌处「进来」，或「出去」落到它上面：进场时
+       * 下面是登录页的品牌（同一位置，所以纹丝不动），离场时是控制台的品牌
+       * （侧栏的 Logo，或手机顶栏的 Logo 和文字）。没有对应物的部分改为淡入淡出。
+       * 返回被顶替而暂时隐藏的页面品牌，进度屏移除时由调用方恢复显示。
+       */
+      function flyBrand(screen, direction) {
+        const page = Array.from(document.querySelectorAll("[data-brand]")).find(
+          (brand) => !screen.contains(brand) && isShown(brand.querySelector(BRAND_PARTS[0]))
+        )
+        const still = matchMedia("(prefers-reduced-motion: reduce)").matches
+        const covered = []
+        for (const selector of BRAND_PARTS) {
+          const own = screen.querySelector(`[data-brand] ${selector}`)
+          if (!own) continue
+          const other = page?.querySelector(selector)
+          const home = { opacity: 1, transform: "none" }
+          const away = isShown(other)
+            ? {
+                opacity: 1,
+                transform: brandFlight(own.getBoundingClientRect(), other.getBoundingClientRect()),
+              }
+            : { opacity: 0, transform: "none" }
+          own.animate(direction === "in" ? [away, home] : [home, away], {
+            duration: still ? 0 : isShown(other) ? BRAND_MS : BRAND_FADE_MS,
+            easing: SWIFT_FLUID,
+            fill: "both",
+          })
+          if (isShown(other)) {
+            other.style.visibility = "hidden"
+            covered.push(other)
+          }
+        }
+        return covered
+      }
+
+      // ===== 3. 演示控制 =====
+
+      /** 模拟的加载耗时（毫秒）：page = 页面代码加载完；data = 之后首屏请求还要多久。 */
+      const SCENARIOS = {
+        normal: { page: 180, data: 340 },
+        slowPage: { page: 2000, data: 340 },
+        slowData: { page: 180, data: 1820 },
+        stuck: { page: 180, data: Infinity },
+      }
+      const PHASE_TEXT = {
+        route: "等待页面代码加载（进度不超过 42%）",
+        data: "等待首屏请求返回（进度不超过 90%）",
+        done: "全部就绪，跑满",
+      }
+
+      const settings = {
+        scenario: "normal",
+        speed: 1,
+        theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light",
+      }
+      /** 当前状态：null（没有进度屏：登录页或控制台）| 播放中 | 定格。 */
+      let session = null
+      let frame = 0
+      let lead = 0
+      /** 被进度屏的品牌顶替、暂时隐藏的页面品牌。 */
+      let covered = []
+
+      const statusEl = document.getElementById("status")
+      const scrub = document.getElementById("scrub")
+      const scrubValue = document.getElementById("scrub-value")
+      let statusText = ""
+      function setStatus(html) {
+        if (html === statusText) return
+        statusText = html
+        statusEl.innerHTML = html
+      }
+      const seconds = (ms) => `${(ms / 1000).toFixed(2)}s`
+
+      /** 慢放：页面上的 CSS 动画、过渡和品牌的移动都跟着同一个倍率走。 */
+      function syncPlaybackRate() {
+        for (const animation of document.getAnimations()) {
+          if (animation.effect?.target?.closest?.(".demo-panel, .demo-handle")) continue
+          if (animation.playbackRate !== settings.speed) {
+            animation.playbackRate = settings.speed
+          }
+        }
+      }
+
+      function uncover() {
+        for (const part of covered) part.style.visibility = ""
+        covered = []
+      }
+
+      /** 回到登录页，等待点击「登录控制台」。 */
+      function reset() {
+        cancelAnimationFrame(frame)
+        clearTimeout(lead)
+        uncover()
+        slot.innerHTML = ""
+        session = null
+        pageSlot.innerHTML = LOGIN
+        pageSlot.querySelector("form").addEventListener("submit", (event) => {
+          event.preventDefault()
+          signIn()
+        })
+        scrubValue.textContent = "—"
+        setStatus("<b>登录页</b> · 点页面上的「登录控制台」，或点「▶ 重播」自动走一遍")
+      }
+
+      /** 点了「登录控制台」：按钮转圈（模拟登录请求），成功后进度屏盖上来。 */
+      function signIn() {
+        const button = pageSlot.querySelector(".demo-login-submit")
+        if (!button || button.disabled) return
+        button.disabled = true
+        for (const input of pageSlot.querySelectorAll("input")) input.disabled = true
+        setStatus("<b>正在登录…</b> · 模拟登录请求 0.4s，成功后进入加载页")
+        lead = setTimeout(enter, 400)
+      }
+
+      /** 重播：回到登录页，稍后自动点击登录。 */
+      function play() {
+        reset()
+        lead = setTimeout(signIn, 600)
+      }
+
+      /** 登录成功：进度屏盖在登录页上，开始跑条。 */
+      function enter() {
+        const view = mount()
+        // 登录页此刻还在下面：品牌从它的位置「进来」（同一位置，所以不动）。
+        covered = flyBrand(view.root, "in")
+        const scenario = SCENARIOS[settings.scenario]
+        const phaseAt = createPhaseTracker(0)
+        let bar = { progress: 0, velocity: 0 }
+        // 模拟时钟：慢放时它走得慢，逻辑看到的仍是「真实」的毫秒数。
+        let clock = 0
+        let fullAt = null
+        let committed = false
+        let last = performance.now()
+        session = { mode: "playing", view }
+
+        function tick(now) {
+          const dt = Math.min(Math.max(now - last, 0), MAX_FRAME_MS) * settings.speed
+          last = now
+          clock += dt
+
+          // 跳转要等两件事：页面代码加载完，且进度屏已经盖严登录页。
+          const arrived = clock >= Math.max(scenario.page, LOGIN_PROGRESS_COVER_MS)
+          if (arrived && !committed) {
+            // 路由跳转：下面的登录页换成控制台（被进度屏盖着，区块的入场动画先暂停）。
+            committed = true
+            pageSlot.innerHTML = CONSOLE
+            covered = []
+          }
+
+          if (fullAt === null) {
+            const fetching = arrived && clock < scenario.page + scenario.data
+            const phase = phaseAt(clock, arrived, fetching)
+            bar = advanceBar(bar, phase, dt)
+            render(view, bar.progress)
+            setStatus(
+              clock < LOGIN_PROGRESS_COVER_MS
+                ? `<b>进场：表单上浮淡出，背景盖住登录页，品牌原位不动</b> · ${seconds(clock)}`
+                : `<b>${PHASE_TEXT[phase]}</b> · ${seconds(clock)}`
+            )
+            if (bar.progress >= 1) fullAt = clock
+          } else if (clock >= fullAt + HOLD_MS + LEAVE_MS) {
+            uncover()
+            slot.innerHTML = ""
+            session = null
+            setStatus(
+              `<b>已进入控制台</b> · 共 ${seconds(clock)}（跑条 ${seconds(fullAt)} + 到达停顿 ${seconds(HOLD_MS)} + 揭开入场 ${seconds(LEAVE_MS)}）`
+            )
+            return
+          } else if (clock >= fullAt + HOLD_MS) {
+            if (view.root.dataset.leaving !== "true") {
+              // 揭开：品牌滑向控制台自己的品牌，其余交给样式。
+              covered.push(...flyBrand(view.root, "out"))
+              view.root.dataset.leaving = "true"
+            }
+            setStatus(`<b>揭开：进度条下沉，Logo 滑入侧栏，控制台依次升起</b> · ${seconds(clock)}`)
+          } else {
+            setStatus(`<b>到达，Blip 跳一下</b> · ${seconds(clock)}`)
+          }
+          syncPlaybackRate()
+          frame = requestAnimationFrame(tick)
+        }
+        syncPlaybackRate()
+        frame = requestAnimationFrame(tick)
+      }
+
+      /** 定格在某个百分比，方便逐帧看静态效果。 */
+      function pin(percent) {
+        if (session?.mode !== "pinned") {
+          cancelAnimationFrame(frame)
+          clearTimeout(lead)
+          uncover()
+          const view = mount()
+          covered = flyBrand(view.root, "in")
+          session = { mode: "pinned", view }
+          const keepRate = () => {
+            if (session?.mode !== "pinned") return
+            syncPlaybackRate()
+            frame = requestAnimationFrame(keepRate)
+          }
+          frame = requestAnimationFrame(keepRate)
+        }
+        render(session.view, percent / 100)
+        scrubValue.textContent = `${percent}%`
+        setStatus(`<b>定格在 ${percent}%</b> · 拖动滑块查看任意进度，点「重播」恢复播放`)
+      }
+
+      function setTheme(theme) {
+        settings.theme = theme
+        document.documentElement.classList.toggle("dark", theme === "dark")
+        pressed("theme", theme)
+      }
+
+      /** 分段按钮：点哪个哪个高亮。 */
+      function pressed(groupId, value) {
+        for (const button of document.getElementById(groupId).children) {
+          button.setAttribute("aria-pressed", String(button.dataset.value === String(value)))
+        }
+      }
+      function segment(groupId, onPick) {
+        document.getElementById(groupId).addEventListener("click", (event) => {
+          const button = event.target.closest("button")
+          if (!button) return
+          pressed(groupId, button.dataset.value)
+          onPick(button.dataset.value)
+        })
+      }
+
+      segment("scenario", (value) => {
+        settings.scenario = value
+        play()
+      })
+      segment("speed", (value) => {
+        settings.speed = Number(value)
+      })
+      segment("theme", setTheme)
+      document.getElementById("replay").addEventListener("click", play)
+      scrub.addEventListener("input", () => pin(Number(scrub.value)))
+
+      const panel = document.getElementById("panel")
+      const handle = document.getElementById("handle")
+      function togglePanel(hidden = panel.dataset.hidden !== "true") {
+        panel.dataset.hidden = String(hidden)
+        handle.hidden = !hidden
+      }
+      document.getElementById("hide").addEventListener("click", () => togglePanel(true))
+      handle.addEventListener("click", () => togglePanel(false))
+
+      document.addEventListener("keydown", (event) => {
+        if (event.metaKey || event.ctrlKey || event.altKey) return
+        const typing = event.target instanceof HTMLInputElement
+        if (event.key === " " && !typing && !(event.target instanceof HTMLButtonElement)) {
+          event.preventDefault()
+          play()
+        } else if (event.key.toLowerCase() === "t") {
+          setTheme(settings.theme === "dark" ? "light" : "dark")
+        } else if (event.key.toLowerCase() === "h") {
+          togglePanel()
+        }
+      })
+
+      pressed("scenario", settings.scenario)
+      pressed("speed", settings.speed)
+      setTheme(settings.theme)
+      // 打开页面停在登录页，等你点「登录控制台」。
+      reset()
+    })()
+  </script>
+</body>
+</html>

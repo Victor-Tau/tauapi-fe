@@ -8,8 +8,13 @@ import { apiClient } from "@/api/request"
 import { ThemeProvider, useTheme } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { watchLogins } from "@/lib/login-progress"
 import { queryClient } from "@/queries/client"
 import { router } from "@/router"
+
+// A sign-in made in this tab is followed by the progress screen
+// (components/login-progress.tsx); restoring a session below is not.
+watchLogins(apiClient)
 
 // Resume the session from the httpOnly refresh cookie. Failures surface through
 // the auth snapshot ("error" status), which the sign-in page offers to retry.

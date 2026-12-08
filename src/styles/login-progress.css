@@ -1,0 +1,308 @@
+/* ==========================================================================
+   Post-login progress screen (components/login-progress.tsx).
+   The brand sits where the sign-in page has it; the rest stands on one
+   baseline near the bottom edge:
+
+     [logo] MLTVRS
+
+     正在同步账户数据
+     ||||||||||||||||||||||| (Blip) · · · · · · · · · · · · · · ·     73
+
+   Only theme tokens are used (ink on --background, Blip's own palette from
+   styles/blip.css), so it follows light and dark like the rest of the site.
+   The track's --progress (0–1) is written every frame by the component.
+
+   Coming in:  the backdrop fades over the sign-in page, whose form lifts
+               away; the brand does not move; the bar's parts rise in.
+   Lifting:    the bar sinks away, the brand glides onto the console's own
+               (moved by the component) and the console's parts rise in.
+   docs/login-progress.html embeds a copy of this file; keep it in sync.
+   ========================================================================== */
+
+@layer components {
+    .login-progress {
+        --lp-runner-h: 36px;
+        /* Aspect of the runner's viewBox (138 × 118). */
+        --lp-runner-w: calc(var(--lp-runner-h) * 138 / 118);
+        /* Ticks and ground dots share one grid: a dot is a tick not yet grown. */
+        --lp-tick-pattern: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 6px);
+        /* One pixel of the percentage. */
+        --lp-px: 8px;
+
+        position: fixed;
+        inset: 0;
+        /* Above dialogs (z-50): nothing of the console shows until it lifts. */
+        z-index: 60;
+        color: var(--foreground);
+    }
+    /* The backdrop is its own layer, so the brand and the bar can move on
+       their own while it fades. Coming in, it must be opaque within
+       LOGIN_PROGRESS_COVER_MS (lib/login-progress.ts): that is when the page
+       underneath is allowed to change. */
+    .login-progress::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background-color: var(--background);
+        animation: login-progress-cover 300ms var(--ease-swift-fluid) backwards;
+        transition: opacity 240ms var(--ease-swift-fluid);
+    }
+
+    /* ---------------- Brand ----------------
+       Same place and size as on the signed-out pages (components/
+       auth-shell.tsx: px-4 py-4, from md px-10 py-[26px]), so it stays put
+       while the sign-in page turns into this screen. */
+    .login-progress-brand {
+        position: absolute;
+        top: 16px;
+        left: 16px;
+        /* Decoration only: the logo's hover and click stay asleep here. */
+        pointer-events: none;
+    }
+    @media (width >= 48rem) {
+        .login-progress-brand {
+            top: 26px;
+            left: 40px;
+        }
+    }
+
+    .login-progress-bar {
+        position: absolute;
+        inset-inline: 0;
+        bottom: 0;
+        display: flex;
+        align-items: flex-end;
+        gap: 28px;
+        padding: 0 40px calc(36px + env(safe-area-inset-bottom));
+        pointer-events: none;
+        /* Leaving: out of the way quickly. */
+        transition:
+            opacity 200ms var(--ease-swift-snappy),
+            translate 240ms var(--ease-swift-snappy);
+    }
+    /* Coming in, once the backdrop has mostly covered the sign-in page. */
+    .login-progress-bar > * {
+        animation: swap-item-enter 380ms var(--ease-swift-fluid) 120ms backwards;
+    }
+    .login-progress-bar > :nth-child(2) { animation-delay: 180ms; }
+
+    /* ---------------- Track ---------------- */
+    .login-progress-track {
+        --progress: 0;
+        position: relative;
+        flex: 1;
+        min-width: 0;
+        height: var(--lp-runner-h);
+    }
+    /* Ground: a faint dot where every tick will stand. */
+    .login-progress-track::before {
+        content: "";
+        position: absolute;
+        inset-inline: 0;
+        bottom: 0;
+        height: 2px;
+        background-image: var(--lp-tick-pattern);
+        opacity: 0.2;
+        /* Drawn from the left, ahead of Blip. */
+        animation: login-progress-draw 700ms var(--ease-swift-fluid) 180ms backwards;
+    }
+    /* Ticks are revealed up to just behind Blip, leaving room for its echoes. */
+    .login-progress-ticks {
+        position: absolute;
+        inset-inline: 0;
+        bottom: 0;
+        height: 12px;
+        background-image: var(--lp-tick-pattern);
+        clip-path: inset(0 calc(100% - var(--progress) * (100% - var(--lp-runner-w)) + 9px) 0 0);
+    }
+    .login-progress-label {
+        position: absolute;
+        left: 0;
+        bottom: calc(100% + 10px);
+        font-size: 13px;
+        line-height: 1;
+        white-space: nowrap;
+        color: var(--muted-foreground);
+    }
+
+    /* ---------------- Blip ----------------
+       The rail is as wide as Blip's travel, so moving it by its own width
+       times --progress takes Blip from the left end to the right end. */
+    .login-progress-rail {
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        width: calc(100% - var(--lp-runner-w));
+        translate: calc(var(--progress) * 100%) 0;
+        will-change: translate;
+    }
+    .login-progress-rail .login-progress-runner {
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        width: var(--lp-runner-w);
+        height: var(--lp-runner-h);
+        /* Pops out of the ground, from the feet. */
+        transform-origin: 50% 100%;
+        animation: login-progress-pop 420ms var(--ease-spring-pop) 160ms backwards;
+    }
+    /* Running: hop from the feet, eyes on the road, echoes trailing behind. */
+    .login-progress-hop {
+        transform-origin: 50% 100%;
+        animation: login-progress-run 400ms infinite;
+    }
+    .login-progress-runner .blip-eyes {
+        animation: blip-eyes-in 320ms var(--ease-spring-pop);
+    }
+    .login-progress-runner .blip-echo {
+        transition: transform 420ms var(--ease-spring-pop);
+    }
+    .login-progress:not([data-done="true"]) .login-progress-runner .blip-look {
+        transform: translate(4px, 0);
+    }
+    .login-progress:not([data-done="true"]) .login-progress-runner .blip-echo-1 {
+        transform: translate(-14px, -3px);
+    }
+    .login-progress:not([data-done="true"]) .login-progress-runner .blip-echo-2 {
+        transform: translate(-28px, -6px);
+    }
+    .dark .login-progress:not([data-done="true"]) .login-progress-runner .blip-echo-2 {
+        transform: translate(-20px, -4px);
+    }
+    /* Arrived: one happy hop while the echoes swing back into the logo's
+       pose (their resting transforms in styles/blip.css). */
+    .login-progress[data-done="true"] .login-progress-hop {
+        animation: login-progress-arrive 560ms var(--ease-spring-pop);
+    }
+
+    /* ---------------- Percentage ----------------
+       Always as wide as "100", right-aligned, so the track never resizes. */
+    .login-progress-number {
+        display: flex;
+        flex: none;
+        justify-content: flex-end;
+        gap: calc(var(--lp-px) * 0.8);
+        width: calc(var(--lp-px) * (3 * 4.4 + 2 * 0.8));
+    }
+    /* 4 × 7 pixels plus the rounding stroke (0.2 on every side). */
+    .login-progress-number svg {
+        width: calc(var(--lp-px) * 4.4);
+        height: calc(var(--lp-px) * 7.4);
+        fill: currentColor;
+        stroke: currentColor;
+        stroke-width: 0.4;
+        stroke-linejoin: round;
+    }
+
+    /* On the dark ramp the bright figures get a faint glow. */
+    .dark .login-progress-number,
+    .dark .login-progress-runner {
+        filter: drop-shadow(0 0 12px rgb(255 255 255 / 0.2));
+    }
+
+    /* Phones: the same row, tighter. */
+    @media (width < 40rem) {
+        .login-progress {
+            --lp-px: 6px;
+        }
+        .login-progress-bar {
+            gap: 20px;
+            padding: 0 16px calc(24px + env(safe-area-inset-bottom));
+        }
+    }
+
+    /* ---------------- Lifting ----------------
+       The component hides nothing itself: it sets data-leaving, moves the
+       brand, and removes the screen LEAVE_MS later. */
+    .login-progress[data-leaving="true"] {
+        pointer-events: none;
+    }
+    .login-progress[data-leaving="true"]::before {
+        opacity: 0;
+    }
+    .login-progress[data-leaving="true"] .login-progress-bar {
+        opacity: 0;
+        translate: 0 12px;
+    }
+
+    /* ---------------- The pages on either side ----------------
+       Sign-in page: the form lifts away as the screen comes in, the way it
+       does between the signed-out pages (auth-swap-out, styles/motion.css). */
+    :root:has(.login-progress) :is(.auth-swap, .auth-swap-footer) {
+        animation: auth-swap-out 220ms var(--ease-damped-collapse) both;
+    }
+
+    /* Console: the page mounts under the screen, so its sections hold their
+       entrance (styles/motion.css .page-view) until the screen lifts … */
+    :root:has(.login-progress:not([data-leaving="true"])) .page-view > * > * {
+        animation-play-state: paused;
+    }
+    /* … then play it larger and slower, one after another. The last one ends
+       320 + 500ms after the lift starts: LEAVE_MS in the component covers
+       it, so nothing here is cut short when the screen is removed. */
+    :root:has(.login-progress[data-leaving="true"]) .page-view > * > * {
+        --page-enter-rise: 14px;
+        animation-duration: 500ms;
+        animation-delay: 100ms;
+    }
+    :root:has(.login-progress[data-leaving="true"]) .page-view > * > :nth-child(2) { animation-delay: 155ms; }
+    :root:has(.login-progress[data-leaving="true"]) .page-view > * > :nth-child(3) { animation-delay: 210ms; }
+    :root:has(.login-progress[data-leaving="true"]) .page-view > * > :nth-child(4) { animation-delay: 265ms; }
+    :root:has(.login-progress[data-leaving="true"]) .page-view > * > :nth-child(n + 5) { animation-delay: 320ms; }
+    /* The shell comes in around it: the rail's items from the left, the
+       phone header from above. Their logo is where the brand is landing. */
+    :root:has(.login-progress[data-leaving="true"]) :is(.rail-content > nav, .rail-footer) {
+        animation: login-progress-rail-enter 440ms var(--ease-swift-fluid) 60ms backwards;
+    }
+    :root:has(.login-progress[data-leaving="true"]) .rail-footer {
+        animation-delay: 140ms;
+    }
+    :root:has(.login-progress[data-leaving="true"]) [data-slot="site-header"] {
+        animation: login-progress-header-enter 440ms var(--ease-swift-fluid) backwards;
+    }
+
+    @keyframes login-progress-cover {
+        from { opacity: 0; }
+    }
+    @keyframes login-progress-draw {
+        from { clip-path: inset(0 100% 0 0); }
+        to { clip-path: inset(0); }
+    }
+    @keyframes login-progress-pop {
+        from {
+            opacity: 0;
+            scale: 0.3;
+        }
+    }
+    @keyframes login-progress-rail-enter {
+        from {
+            opacity: 0;
+            translate: -10px 0;
+        }
+    }
+    @keyframes login-progress-header-enter {
+        from {
+            opacity: 0;
+            translate: 0 -8px;
+        }
+    }
+
+    @keyframes login-progress-run {
+        0%, 100% {
+            translate: 0 0;
+            scale: 1.07 0.9;
+            animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+        }
+        50% {
+            translate: 0 -20px;
+            scale: 0.96 1.05;
+            animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.3);
+        }
+    }
+    @keyframes login-progress-arrive {
+        0% { translate: 0 0; scale: 1.1 0.86; }
+        40% { translate: 0 -30px; scale: 0.95 1.07; }
+        75% { translate: 0 0; scale: 1.05 0.94; }
+        100% { translate: 0 0; scale: 1 1; }
+    }
+}

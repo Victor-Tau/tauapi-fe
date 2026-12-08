@@ -9,7 +9,10 @@ import { SidebarTrigger } from "@/components/ui/sidebar"
  */
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-30 hidden h-14 shrink-0 items-center gap-2 bg-glass pl-4 pr-12 backdrop-blur-md max-md:flex touch:flex">
+    <header
+      data-slot="site-header"
+      className="sticky top-0 z-30 hidden h-14 shrink-0 items-center gap-2 bg-glass pl-4 pr-12 backdrop-blur-md max-md:flex touch:flex"
+    >
       <SidebarTrigger
         className="-ml-1 size-9 rounded-md"
         aria-label="打开导航"

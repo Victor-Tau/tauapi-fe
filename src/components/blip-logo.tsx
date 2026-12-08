@@ -25,7 +25,7 @@ const HOVER_DELAY = 100
 const SETTLE_MS = 650
 const SETTLE_EASE = "cubic-bezier(0.45, 0, 0.25, 1)"
 
-const BODY =
+export const BLIP_BODY =
   "M 76 70 H 100 V 84 H 140 V 70 H 164 V 98 H 180 V 140 H 164 V 170 H 138 V 152 H 102 V 170 H 76 V 140 H 60 V 98 H 76 Z"
 
 const PLATE =
@@ -80,6 +80,42 @@ function Eyes({ state }: { state: BlipState }) {
         </g>
       )
   }
+}
+
+/**
+ * Blip itself — body, creases and eyes — without the echoes and the plate.
+ * Shared with the post-login runner (components/login-progress.tsx).
+ */
+export function BlipBody({ state }: { state: BlipState }) {
+  return (
+    <g className="blip-body">
+      <path d={BLIP_BODY} className="blip-shape" />
+      <path
+        d="M 76 73 Q 86 68 95 73"
+        className="blip-crease blip-crease-minor"
+        strokeWidth="3.5"
+      />
+      <path
+        d="M 76 135 Q 84 141 92 137"
+        className="blip-crease blip-crease-minor"
+        strokeWidth="4"
+      />
+      <path
+        d="M 148 137 Q 156 141 164 135"
+        className="blip-crease blip-crease-minor"
+        strokeWidth="4"
+      />
+      <path
+        d="M 104 144 Q 120 155 136 144"
+        className="blip-crease blip-crease-smile"
+      />
+      <g className="blip-look">
+        <g key={state} className="blip-eyes">
+          <Eyes state={state} />
+        </g>
+      </g>
+    </g>
+  )
 }
 
 export function BlipLogo({
@@ -188,38 +224,12 @@ export function BlipLogo({
         <g ref={popRef} className="blip-pop">
           <g className="blip-float">
             <g className="blip-echo blip-echo-2">
-              <path d={BODY} />
+              <path d={BLIP_BODY} />
             </g>
             <g className="blip-echo blip-echo-1">
-              <path d={BODY} />
+              <path d={BLIP_BODY} />
             </g>
-            <g className="blip-body">
-              <path d={BODY} className="blip-shape" />
-              <path
-                d="M 76 73 Q 86 68 95 73"
-                className="blip-crease blip-crease-minor"
-                strokeWidth="3.5"
-              />
-              <path
-                d="M 76 135 Q 84 141 92 137"
-                className="blip-crease blip-crease-minor"
-                strokeWidth="4"
-              />
-              <path
-                d="M 148 137 Q 156 141 164 135"
-                className="blip-crease blip-crease-minor"
-                strokeWidth="4"
-              />
-              <path
-                d="M 104 144 Q 120 155 136 144"
-                className="blip-crease blip-crease-smile"
-              />
-              <g className="blip-look">
-                <g key={state} className="blip-eyes">
-                  <Eyes state={state} />
-                </g>
-              </g>
-            </g>
+            <BlipBody state={state} />
           </g>
         </g>
       </g>

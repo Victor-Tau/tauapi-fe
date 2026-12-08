@@ -1,16 +1,24 @@
 import { useEffect } from "react"
+import { useQueryClient, type QueryClient } from "@tanstack/react-query"
 import {
   createBrowserRouter,
+  matchRoutes,
   Navigate,
   Outlet,
   useLocation,
 } from "react-router"
 
 import { FullScreenSpinner } from "@/components/full-screen-spinner"
+import { LoginProgress } from "@/components/login-progress"
 import { useAuth } from "@/hooks/use-auth"
 import { AppLayout } from "@/layouts/app-layout"
+import {
+  useLoginProgressCovered,
+  useLoginProgressRun,
+} from "@/lib/login-progress"
 import { safeNextPath, useRouteTitle, type RouteHandle } from "@/lib/navigation"
 import { bindRouter, useTargetPath } from "@/lib/route-target"
+import { prefetchRoute } from "@/pages/prefetch"
 
 const APP_NAME = "MLTVRS"
 
@@ -27,7 +35,14 @@ function RootLayout() {
     window.scrollTo({ top: 0 })
   }, [pathname])
 
-  return <Outlet />
+  return (
+    <>
+      <Outlet />
+      {/* Covers the redirect after a sign-in; lives here to outlast it. Last
+          in the DOM: it paints over the pages on either side. */}
+      <LoginProgress />
+    </>
+  )
 }
 
 function RequireAuth() {
@@ -49,13 +64,32 @@ function RequireAuth() {
 function GuestOnly() {
   const { status } = useAuth()
   const location = useLocation()
+  const queryClient = useQueryClient()
+  const entering = useLoginProgressRun() !== 0
+  const covered = useLoginProgressCovered()
+
+  const signedIn = status === "authenticated"
+  const next =
+    safeNextPath(new URLSearchParams(location.search).get("next")) ??
+    "/dashboard"
+  // After a sign-in made here the progress screen fades in over this page.
+  // The redirect waits the third of a second that takes, or the console
+  // would show through the screen; the destination loads in the meantime,
+  // so the wait costs nothing.
+  const holding = signedIn && entering && !covered
+  useEffect(() => {
+    if (holding) warmRoute(queryClient, next)
+  }, [holding, next, queryClient])
 
   if (status === "loading") return <FullScreenSpinner />
-  if (status === "authenticated") {
-    const next = safeNextPath(new URLSearchParams(location.search).get("next"))
-    return <Navigate to={next ?? "/dashboard"} replace />
-  }
-  return <Outlet />
+  // The page then stays under the screen until the destination commits.
+  // Both children keep their slot, so it is never remounted on the way.
+  return (
+    <>
+      {signedIn && !holding && <Navigate to={next} replace />}
+      {(!signedIn || entering) && <Outlet />}
+    </>
+  )
 }
 
 type PageModule = { default: React.ComponentType }
@@ -66,6 +100,17 @@ const pageLoaders: Array<() => Promise<PageModule>> = []
 const page = (load: () => Promise<PageModule>) => {
   pageLoaders.push(load)
   return { lazy: async () => ({ Component: (await load()).default }) }
+}
+
+/** Loads a page's chunk and its first data ahead of navigating to it. */
+function warmRoute(queryClient: QueryClient, to: string): void {
+  const { pathname } = new URL(to, window.location.origin)
+  for (const { route } of matchRoutes(router.routes, pathname) ?? []) {
+    if (typeof route.lazy === "function") {
+      void route.lazy().catch(() => undefined)
+    }
+  }
+  prefetchRoute(queryClient, pathname)
 }
 
 /**

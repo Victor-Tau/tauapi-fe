@@ -5,6 +5,7 @@
 @import "./styles/motion.css";
 @import "./styles/shell.css";
 @import "./styles/blip.css";
+@import "./styles/login-progress.css";
 @import "./styles/avatar-frame.css";
 
 @custom-variant dark (&:is(.dark *));
