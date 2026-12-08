@@ -2,10 +2,10 @@ import { Fragment, useState } from "react"
 import {
   ActivityIcon,
   ChartColumnIcon,
-  CoinsIcon,
   EyeIcon,
   FileCodeIcon,
   FileJsonIcon,
+  FileTextIcon,
   EyeOffIcon,
   PlusIcon,
   WalletIcon,
@@ -199,8 +199,16 @@ export default function DashboardPage() {
             label: "今日消费",
             value: today.data ? formatQuota(today.data.quota, config) : "—",
             loading: today.isPending,
-            caption: (masked: boolean) =>
-              `累计消费 ${masked ? MASK : formatQuota(self.data?.used_quota, config)}`,
+            caption: (masked: boolean) => (
+              <>
+                累计消费{" "}
+                {masked ? (
+                  <CaptionMask />
+                ) : (
+                  formatQuota(self.data?.used_quota, config)
+                )}
+              </>
+            ),
             captionLoading: self.isPending,
           },
           {
@@ -209,18 +217,32 @@ export default function DashboardPage() {
             label: "今日请求",
             value: today.data ? formatNumber(today.data.requests) : "—",
             loading: today.isPending,
-            caption: (masked: boolean) =>
-              `累计 ${masked ? MASK : formatNumber(self.data?.request_count)} 次请求`,
+            caption: (masked: boolean) => (
+              <>
+                累计{" "}
+                {masked ? (
+                  <CaptionMask />
+                ) : (
+                  formatNumber(self.data?.request_count)
+                )}{" "}
+                次请求
+              </>
+            ),
             captionLoading: self.isPending,
           },
           {
             key: "tokens",
-            icon: CoinsIcon,
+            // Same icon as "总 Token" on the usage page.
+            icon: FileTextIcon,
             label: "今日 Token",
             value: today.data ? formatTokens(today.data.tokens) : "—",
             loading: today.isPending,
-            caption: (masked: boolean) =>
-              `累计 Token ${masked ? MASK : formatTokens(lifetime.data)}`,
+            caption: (masked: boolean) => (
+              <>
+                累计 Token{" "}
+                {masked ? <CaptionMask /> : formatTokens(lifetime.data)}
+              </>
+            ),
             captionLoading: lifetimeLoading,
           },
         ].map((card) => {
@@ -471,16 +493,30 @@ function ConfigExampleDialog({
 
 /**
  * The mask for a hidden figure. Dots have no side bearing, so set flush with
- * the label they read as sitting too far left; a 3px optical inset fixes it
+ * the label they read as sitting too far left; a 1px optical inset fixes it
  * (padding, not a transform, so the truncating parent does not clip it).
  */
 function MaskedValue() {
   return (
-    <span className="inline-block pl-[3px]" aria-label="已隐藏">
+    <span className="inline-block pl-px" aria-label="已隐藏">
       ••••••
     </span>
   )
 }
 
-/** The same mask inside a caption sentence (e.g. "累计消费 ••••"). */
-const MASK = "••••"
+/**
+ * The mask inside a caption sentence (e.g. "累计消费 •••"): three dots set
+ * larger than the 14px text so they read as dots, not as punctuation. The
+ * box keeps the caption's 20px line (top-aligned) so the row does not grow;
+ * the 1px lift centres the dots on the text beside them.
+ */
+function CaptionMask() {
+  return (
+    <span
+      className="relative -top-px inline-block align-top text-[22px] leading-5"
+      aria-label="已隐藏"
+    >
+      •••
+    </span>
+  )
+}
