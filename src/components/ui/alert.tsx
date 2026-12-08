@@ -6,10 +6,10 @@ import { cn } from "cn"
 const alertVariants = cva(
   [
     "group/alert relative grid w-full gap-0.5 rounded-2xl px-4 py-3.5 text-left text-sm has-data-[slot=alert-action]:relative has-data-[slot=alert-action]:pr-24 has-[>svg]:grid-cols-[auto_1fr] has-[>svg]:gap-x-3 *:[svg]:row-span-2 *:[svg]:text-current",
-    // Beside a title the icon is as tall as the title and the line under it,
-    // drawn with a thinner stroke so it weighs the same as the text. It stays
-    // at the top when the description runs longer.
-    "has-data-[slot=alert-title]:*:[svg]:translate-y-[3px] has-data-[slot=alert-title]:*:[svg]:[stroke-width:1.5] has-data-[slot=alert-title]:*:[svg:not([class*='size-'])]:size-10",
+    // Beside a title the icon is twice the size, centred on the title and the
+    // line under it, and drawn with a thinner stroke so it weighs the same as
+    // the text. It stays at the top when the description runs longer.
+    "has-data-[slot=alert-title]:*:[svg]:translate-y-[7px] has-data-[slot=alert-title]:*:[svg]:[stroke-width:1.5] has-data-[slot=alert-title]:*:[svg:not([class*='size-'])]:size-8",
     // Beside a description alone it is a mark the size of the text.
     "not-has-data-[slot=alert-title]:*:[svg]:translate-y-0.5 not-has-data-[slot=alert-title]:*:[svg:not([class*='size-'])]:size-4",
   ],

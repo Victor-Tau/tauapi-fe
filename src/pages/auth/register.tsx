@@ -40,6 +40,7 @@ import { cn } from "@/lib/utils"
 import { CodeInput } from "./code-input"
 import { PasswordInput } from "./password-input"
 import { RuleIcon } from "./rule-icon"
+import { shakeFields } from "./shake-fields"
 
 const RESEND_SECONDS = 60
 const EMAIL_PATTERN = /^\S+@\S+\.\S+$/
@@ -54,27 +55,6 @@ const FIELDS = {
 } as const
 type FieldKey = keyof typeof FIELDS
 type FieldErrors = Partial<Record<FieldKey, string>>
-
-/** A short horizontal shake on each field that needs attention. */
-function shakeFields(keys: FieldKey[]) {
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
-  for (const key of keys) {
-    document
-      .getElementById(FIELDS[key])
-      ?.closest<HTMLElement>("[data-slot=field]")
-      ?.animate(
-        [
-          { transform: "translateX(0)" },
-          { transform: "translateX(-6px)" },
-          { transform: "translateX(5px)" },
-          { transform: "translateX(-3px)" },
-          { transform: "translateX(2px)" },
-          { transform: "translateX(0)" },
-        ],
-        { duration: 400, easing: "ease-out" }
-      )
-  }
-}
 
 export default function RegisterPage() {
   const turnstile = useAuthTurnstile()
@@ -113,7 +93,7 @@ export default function RegisterPage() {
     const keys = (Object.keys(FIELDS) as FieldKey[]).filter((k) => next[k])
     if (keys.length === 0) return false
     document.getElementById(FIELDS[keys[0]])?.focus()
-    shakeFields(keys)
+    shakeFields(keys.map((key) => FIELDS[key]))
     return true
   }
 
