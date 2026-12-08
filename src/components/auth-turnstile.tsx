@@ -151,7 +151,14 @@ function TurnstileWidget({
     }
   }, [onPhase, onToken, siteKey, theme])
 
-  return <div ref={container} className="relative w-full [&_iframe]:max-w-full" />
+  // Turnstile puts its iframe inline in a shadow root. Without a line height
+  // (inherited into it) the line adds a few pixels under the widget.
+  return (
+    <div
+      ref={container}
+      className="relative w-full text-[0px] leading-[0] [&_iframe]:max-w-full"
+    />
+  )
 }
 
 /** Content of the check card for one challenge; remounted for the next. */
