@@ -1,10 +1,14 @@
 import { Fragment, useState } from "react"
 import {
+  ActivityIcon,
+  ChartColumnIcon,
+  CoinsIcon,
   EyeIcon,
   FileCodeIcon,
   FileJsonIcon,
   EyeOffIcon,
   PlusIcon,
+  WalletIcon,
 } from "lucide-react"
 import { Link } from "react-router"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
@@ -14,7 +18,7 @@ import { ErrorAlert } from "@/components/error-alert"
 import { CopyButton } from "@/components/copy-button"
 import { PageHeading } from "@/components/page-heading"
 import { RefreshButton } from "@/components/refresh-button"
-import { StatCard } from "@/components/stat-card"
+import { SummaryStatCard } from "@/components/stat-card"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -40,7 +44,7 @@ import {
   KEY_PLACEHOLDER,
   SDK_BASE_URL,
 } from "@/lib/endpoint"
-import { formatNumber, formatTokens, quotaDisplay } from "@/utils/format"
+import { formatNumber, formatQuota, formatTokens } from "@/utils/format"
 import { exceedsMaxRange, resolvePreset } from "@/utils/time-range"
 import { siteQueries } from "@/queries/site"
 import { usageQueries } from "@/queries/usage"
@@ -127,8 +131,10 @@ export default function DashboardPage() {
       return sum
     },
   })
-  const balance = quotaDisplay(self.data?.quota, config)
-  const spentToday = quotaDisplay(today.data?.quota, config)
+  // The lifetime sum waits for the account and the site status, then scans.
+  const lifetimeLoading =
+    lifetime.isPending &&
+    (self.isPending || site.isPending || lifetime.fetchStatus !== "idle")
 
   const failing = [today, lifetime, trend, site].filter((query) => query.isError)
   const fetching = [self, today, lifetime, trend, site].some((q) => q.isFetching)
@@ -173,46 +179,66 @@ export default function DashboardPage() {
         {[
           {
             key: "balance",
+            icon: WalletIcon,
             label: "当前可用余额",
-            value: balance.value,
-            unit: balance.unit,
+            value: formatQuota(self.data?.quota, config),
             loading: self.isPending,
+            caption: () => (
+              <Link
+                to="/wallet"
+                className="underline-offset-4 hover:text-foreground hover:underline"
+              >
+                去充值
+              </Link>
+            ),
+            captionLoading: false,
           },
           {
             key: "used",
+            icon: ChartColumnIcon,
             label: "今日消费",
-            value: today.data ? spentToday.value : "—",
-            unit: spentToday.unit,
+            value: today.data ? formatQuota(today.data.quota, config) : "—",
             loading: today.isPending,
+            caption: (masked: boolean) =>
+              `累计消费 ${masked ? MASK : formatQuota(self.data?.used_quota, config)}`,
+            captionLoading: self.isPending,
           },
           {
             key: "requests",
+            icon: ActivityIcon,
             label: "今日请求",
             value: today.data ? formatNumber(today.data.requests) : "—",
-            unit: "次",
             loading: today.isPending,
+            caption: (masked: boolean) =>
+              `累计 ${masked ? MASK : formatNumber(self.data?.request_count)} 次请求`,
+            captionLoading: self.isPending,
           },
           {
             key: "tokens",
-            label: "累计 Token",
-            value: lifetime.data === undefined ? "—" : formatTokens(lifetime.data),
-            unit: "Token",
-            loading: self.isPending || (lifetime.isPending && lifetime.fetchStatus !== "idle"),
+            icon: CoinsIcon,
+            label: "今日 Token",
+            value: today.data ? formatTokens(today.data.tokens) : "—",
+            loading: today.isPending,
+            caption: (masked: boolean) =>
+              `累计 Token ${masked ? MASK : formatTokens(lifetime.data)}`,
+            captionLoading: lifetimeLoading,
           },
         ].map((card) => {
           const isHidden = hidden.has(card.key)
           return (
-            <StatCard
+            <SummaryStatCard
               key={card.key}
+              icon={card.icon}
               label={card.label}
               value={isHidden ? <MaskedValue /> : card.value}
-              unit={card.unit}
+              caption={card.caption(isHidden)}
               loading={card.loading}
+              captionLoading={card.captionLoading}
               action={
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  className="text-muted-foreground"
+                  className="-mr-1.5 text-muted-foreground"
                   aria-label={`${isHidden ? "显示" : "隐藏"}${card.label}`}
                   aria-pressed={isHidden}
                   onClick={() => toggleHidden(card.key)}
@@ -455,3 +481,6 @@ function MaskedValue() {
     </span>
   )
 }
+
+/** The same mask inside a caption sentence (e.g. "累计消费 ••••"). */
+const MASK = "••••"

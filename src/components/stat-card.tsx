@@ -47,6 +47,58 @@ export function StatCard({
   )
 }
 
+/**
+ * KPI card read top-down (dashboard): a small icon with the label, the
+ * figure, then a one-line caption (e.g. the lifetime total under today's
+ * figure). The row heights are fixed so loading and masking do not jump.
+ */
+export function SummaryStatCard({
+  icon: Icon,
+  label,
+  value,
+  caption,
+  loading = false,
+  captionLoading = loading,
+  action,
+}: {
+  icon: React.ComponentType<{ className?: string }>
+  label: ReactNode
+  value: ReactNode
+  caption?: ReactNode
+  loading?: boolean
+  /** The caption's figure may come from a slower query than the main one. */
+  captionLoading?: boolean
+  action?: ReactNode
+}) {
+  return (
+    <Card className="gap-2 px-5 py-5">
+      <div className="flex min-h-8 items-center gap-2 text-sm text-muted-foreground">
+        <Icon aria-hidden="true" className="size-4 shrink-0" />
+        <span className="min-w-0 truncate">{label}</span>
+        {action && (
+          <span className="ml-auto flex shrink-0 items-center">{action}</span>
+        )}
+      </div>
+      <div className="flex h-10 items-center">
+        {loading ? (
+          <Skeleton className="h-8 w-32 rounded-lg bg-sk-strong" />
+        ) : (
+          <span className="min-w-0 truncate text-3xl leading-10 font-semibold tracking-[-0.4px] tabular-nums">
+            {value}
+          </span>
+        )}
+      </div>
+      <div className="flex min-h-5 items-center text-sm text-muted-foreground tabular-nums">
+        {captionLoading ? (
+          <Skeleton className="h-4 w-24 rounded-md bg-sk-soft" />
+        ) : (
+          <span className="min-w-0 truncate">{caption}</span>
+        )}
+      </div>
+    </Card>
+  )
+}
+
 // Muted tiles drawn from the token data palette (index.css --data-*), so the
 // cards and the call table read as one set of colours.
 const ICON_TONE = {

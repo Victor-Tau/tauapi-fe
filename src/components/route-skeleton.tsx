@@ -75,6 +75,28 @@ function StatSkeletons({
   )
 }
 
+/** Summary KPI cards (dashboard): icon + label, figure, caption. */
+function SummaryStatSkeletons() {
+  return (
+    <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-[repeat(3,minmax(0,1fr))_380px]">
+      {Array.from({ length: 4 }, (_, index) => (
+        <Card key={index} className="gap-2 px-5 py-5">
+          <div className="flex min-h-8 items-center gap-2">
+            <Skeleton className="size-4 rounded-sm bg-sk-soft" />
+            <Skeleton className="h-4 w-20 rounded-md bg-sk-soft" />
+          </div>
+          <div className="flex h-10 items-center">
+            <Skeleton className="h-8 w-32 rounded-lg bg-sk-strong" />
+          </div>
+          <div className="flex min-h-5 items-center">
+            <Skeleton className="h-4 w-24 rounded-md bg-sk-soft" />
+          </div>
+        </Card>
+      ))}
+    </div>
+  )
+}
+
 /** Icon-style KPI cards (usage page): tile, label, figure, caption. */
 function IconStatSkeletons() {
   return (
@@ -155,7 +177,7 @@ function DashboardSkeleton() {
   return (
     <>
       <HeadingSkeleton />
-      <StatSkeletons className="xl:grid-cols-[repeat(3,minmax(0,1fr))_380px]" />
+      <SummaryStatSkeletons />
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <Card>
           <CardHeader className="grid-cols-[1fr_auto]">
