@@ -59,7 +59,9 @@ export function NoticeDialog() {
           </Markdown>
         </div>
         <DialogFooter>
-          <Button size="sm" onClick={dismiss}>我知道了</Button>
+          <Button size="sm" onClick={dismiss}>
+            我知道了
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
