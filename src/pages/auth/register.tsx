@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { registerAccount, sendRegisterCode } from "@/api/account"
 import { ApiError, errorMessage } from "@/api/errors"
 import {
+  AUTH_ADDON_TEXT,
   AUTH_BUTTON,
   AUTH_GROUP_INPUT,
   AUTH_INPUT,
@@ -321,7 +322,7 @@ export default function RegisterPage() {
                 aria-invalid={!!errors.email || undefined}
                 aria-describedby={errors.email ? "reg-email-error" : undefined}
               />
-              <InputGroupAddon align="inline-end">
+              <InputGroupAddon align="inline-end" className={AUTH_ADDON_TEXT}>
                 <InputGroupButton
                   size="xs"
                   className={cn(
@@ -332,10 +333,12 @@ export default function RegisterPage() {
                   disabled={!canSubmit || cooldown > 0}
                 >
                   {/* Reserves the widest countdown, so the input beside it
-                      does not resize when the countdown starts or drops a digit. */}
+                      does not resize when the countdown starts or drops a digit.
+                      Every label ends on the field's right edge. */}
                   <PendingLabel
                     pending={sending}
                     reserve={`${RESEND_SECONDS} 秒后重发`}
+                    className="*:justify-end"
                   >
                     {cooldown > 0 ? `${cooldown} 秒后重发` : "发送验证码"}
                   </PendingLabel>

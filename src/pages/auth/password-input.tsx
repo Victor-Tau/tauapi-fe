@@ -2,6 +2,7 @@ import { useState, type ComponentProps, type FocusEventHandler } from "react"
 import { EyeIcon, EyeOffIcon } from "lucide-react"
 
 import {
+  AUTH_ADDON_ICON,
   AUTH_GROUP_INPUT,
   AUTH_HIT,
   AUTH_INPUT_GROUP,
@@ -44,7 +45,7 @@ export function PasswordInput({
         type={visible ? "text" : "password"}
         {...props}
       />
-      <InputGroupAddon align="inline-end">
+      <InputGroupAddon align="inline-end" className={AUTH_ADDON_ICON}>
         <InputGroupButton
           data-slot="password-toggle"
           size="icon-xs"

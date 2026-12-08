@@ -16,6 +16,7 @@ import {
   AUTH_INPUT,
   AUTH_LABEL,
   AUTH_LINK,
+  AUTH_PUNCT_END,
   AuthShell,
 } from "@/components/auth-shell"
 import { AuthTurnstile } from "@/components/auth-turnstile"
@@ -127,7 +128,11 @@ export default function LoginPage() {
 
   return (
     <AuthShell
-      title="欢迎回来！"
+      title={
+        <span className="whitespace-nowrap">
+          欢迎回来<span className={AUTH_PUNCT_END}>！</span>
+        </span>
+      }
       mascots={{
         isTyping: typing,
         isPasswordActive: passwordFocused || password.length > 0,
@@ -220,7 +225,9 @@ export default function LoginPage() {
                 required
               />
             </Field>
-            <Field>
+            {/* The link follows the field in the markup (Tab goes from the
+                password to it) and is drawn at the end of the label's row. */}
+            <Field className="grid grid-cols-[1fr_auto] items-baseline gap-x-4 *:data-[slot=input-group]:col-span-2">
               <FieldLabel className={AUTH_LABEL} htmlFor="password">
                 密码
               </FieldLabel>
@@ -236,15 +243,13 @@ export default function LoginPage() {
                 disabled={busy}
                 required
               />
-              <div className="flex justify-end">
-                <Link
-                  to="/forgot-password"
-                  viewTransition
-                  className="relative text-xs text-muted-foreground underline-offset-4 after:absolute after:-inset-x-1 after:-inset-y-2 hover:text-foreground hover:underline"
-                >
-                  忘记密码？
-                </Link>
-              </div>
+              <Link
+                to="/forgot-password"
+                viewTransition
+                className="relative col-start-2 row-start-1 text-sm whitespace-nowrap text-muted-foreground underline-offset-4 after:absolute after:-inset-x-1 after:-inset-y-2 hover:text-foreground hover:underline"
+              >
+                忘记密码<span className={AUTH_PUNCT_END}>？</span>
+              </Link>
             </Field>
             <AuthTurnstile check={turnstile} />
             {shownError && (

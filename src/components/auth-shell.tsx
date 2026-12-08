@@ -38,6 +38,17 @@ export const AUTH_ARROW_BACK =
   "transition-transform duration-200 ease-(--ease-swift-snappy) group-hover/button:-translate-x-1"
 export const AUTH_LINK =
   "relative font-medium after:absolute after:-inset-x-1 after:-inset-y-2 text-foreground underline-offset-4 hover:underline"
+// A full-width mark (！？) that ends a centred or right-aligned line. Its ink
+// sits in the left half of its square, so the empty right half is pulled in;
+// otherwise the line looks shifted left of the edge or axis it is set on.
+// The line must not wrap (`whitespace-nowrap`): it is narrower than its text.
+export const AUTH_PUNCT_END = "-mr-[0.5em]"
+// Trailing control of an `AUTH_INPUT_GROUP`: its glyph ends on the field's
+// right edge, the one the underline, links and buttons share. Its hover
+// shape may reach past that edge.
+export const AUTH_ADDON_ICON = "pr-0 has-[>button]:-mr-1.5"
+/** The same for a text button with `px-3`. */
+export const AUTH_ADDON_TEXT = "pr-0 has-[>button]:-mr-3"
 
 /** Split screen for the signed-out pages: mascots left, form right. */
 export function AuthShell({
@@ -60,19 +71,22 @@ export function AuthShell({
     // Titles, labels and brand are not content: only what a visitor typed or
     // may need to quote (inputs, error messages) can be selected.
     <div className="grid min-h-svh bg-background select-none lg:grid-cols-2 [&_[role=alert]]:select-text [&_input]:select-text">
+      {/* Split screen: the four corner bars (brand, theme toggle, copyright,
+          footer link) are one height. Each pair then shares a centre line,
+          and the mascots and the form both sit on the page's middle. */}
       <aside className="hidden flex-col overflow-hidden bg-muted/50 lg:flex">
-        <header className="flex items-center px-10 py-[26px]">
+        <header className="flex h-[94px] items-center px-10">
           <AppBrand />
         </header>
         <div className="flex flex-1 items-center justify-center px-10">
           <LoginMascots {...mascots} />
         </div>
-        <footer className="px-10 py-6 text-xs text-muted-foreground tabular-nums">
+        <footer className="flex h-[94px] items-center px-10 text-xs text-muted-foreground tabular-nums">
           © {new Date().getFullYear()} MLTVRS
         </footer>
       </aside>
       <div className="flex min-h-svh flex-col">
-        <header className="flex items-center justify-between px-4 py-4 md:px-10 md:py-[26px] lg:justify-end">
+        <header className="flex items-center justify-between px-4 py-4 md:px-10 md:py-[26px] lg:h-[94px] lg:justify-end lg:py-0">
           <div className="lg:hidden">
             <AppBrand />
           </div>
@@ -94,11 +108,10 @@ export function AuthShell({
             )}
           </div>
         </main>
-        <footer className="flex flex-col items-center gap-6 px-4 py-6 text-xs text-muted-foreground tabular-nums md:px-10">
+        {/* Split screen: the copyright is in the left bar. */}
+        <footer className="flex flex-col items-center justify-center gap-6 px-4 py-6 text-xs text-muted-foreground tabular-nums md:px-10 lg:h-[94px] lg:py-0">
           {footer && <p className="auth-swap-footer text-sm">{footer}</p>}
-          <span className="lg:invisible">
-            © {new Date().getFullYear()} MLTVRS
-          </span>
+          <span className="lg:hidden">© {new Date().getFullYear()} MLTVRS</span>
         </footer>
       </div>
       <ConnectionIndicator />
