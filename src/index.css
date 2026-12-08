@@ -463,6 +463,13 @@
     svg.lucide {
         stroke-width: var(--icon-stroke-width);
     }
+    /* Edge/IE draw their own reveal-password eye inside password inputs.
+       Grouped inputs already carry our own toggle, so hide the native one
+       there; bare password inputs keep the browser's. */
+    [data-slot="input-group-control"]::-ms-reveal,
+    [data-slot="input-group-control"]::-ms-clear {
+        display: none;
+    }
 }
 
 /* corner-shape is progressive enhancement: unsupported browsers keep the
