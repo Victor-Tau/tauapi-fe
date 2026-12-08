@@ -5,6 +5,7 @@ import { Link } from "react-router"
 import { sendPasswordReset } from "@/api/account"
 import { errorMessage } from "@/api/errors"
 import {
+  AUTH_ARROW_BACK,
   AUTH_BUTTON,
   AUTH_INPUT,
   AUTH_LABEL,
@@ -80,7 +81,10 @@ export default function ForgotPasswordPage() {
             className={AUTH_BUTTON}
             render={<Link to="/login" viewTransition />}
           >
-            <ArrowLeftIcon data-icon="inline-start" />
+            <ArrowLeftIcon
+              data-icon="inline-start"
+              className={AUTH_ARROW_BACK}
+            />
             返回登录
           </Button>
         </div>

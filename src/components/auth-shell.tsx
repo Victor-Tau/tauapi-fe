@@ -15,12 +15,13 @@ import { siteQueries } from "@/queries/site"
 // Underlined fields and pill buttons, after the "Welcome back!" mock-up.
 // `auth-field` (styles/motion.css) draws the focus line over the hairline.
 export const AUTH_LABEL = "text-base font-medium"
-// Typed text is 15px at every width, a size under the 16px label (the stock
-// input is 16px, dropping to 14px on desktop).
+// Typed text is 16px at every width (the stock input drops to 14px on
+// desktop), so it holds its own next to the thick caret; the placeholder hint
+// is a quiet 13px.
 export const AUTH_INPUT =
-  "auth-field h-10 rounded-none border-b border-foreground/25 bg-transparent px-0 hover:border-foreground/45 focus-visible:ring-0 aria-invalid:border-destructive aria-invalid:ring-0 text-[15px] md:text-[15px]"
+  "auth-field h-10 rounded-none border-b border-foreground/25 bg-transparent px-0 hover:border-foreground/45 focus-visible:ring-0 aria-invalid:border-destructive aria-invalid:ring-0 md:text-base placeholder:text-[13px]"
 /** The input inside an `AUTH_INPUT_GROUP`. */
-export const AUTH_GROUP_INPUT = "px-0 text-[15px] md:text-[15px]"
+export const AUTH_GROUP_INPUT = "px-0 md:text-base placeholder:text-[13px]"
 // `has-disabled:opacity-100`: a disabled button inside (send code before the
 // human check passes) must not grey out a field that can still be typed in;
 // a disabled input and button already dim themselves.
@@ -32,6 +33,9 @@ export const AUTH_BUTTON = "h-12 rounded-full text-[15px]"
 // Arrow inside a button: leans a little towards where it points on hover.
 export const AUTH_ARROW =
   "transition-transform duration-200 ease-(--ease-swift-snappy) group-hover/button:translate-x-1"
+/** The same for a back arrow: leans left. */
+export const AUTH_ARROW_BACK =
+  "transition-transform duration-200 ease-(--ease-swift-snappy) group-hover/button:-translate-x-1"
 export const AUTH_LINK =
   "relative font-medium after:absolute after:-inset-x-1 after:-inset-y-2 text-foreground underline-offset-4 hover:underline"
 

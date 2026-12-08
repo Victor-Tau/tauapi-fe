@@ -11,6 +11,7 @@ import { ApiError, errorMessage } from "@/api/errors"
 import { securityErrorMessage } from "@/api/security"
 import {
   AUTH_ARROW,
+  AUTH_ARROW_BACK,
   AUTH_BUTTON,
   AUTH_INPUT,
   AUTH_LABEL,
@@ -189,7 +190,10 @@ export default function LoginPage() {
                 disabled={busy}
                 onClick={backToPassword}
               >
-                <ArrowLeftIcon data-icon="inline-start" />
+                <ArrowLeftIcon
+                  data-icon="inline-start"
+                  className={AUTH_ARROW_BACK}
+                />
                 返回密码登录
               </Button>
             </Field>
