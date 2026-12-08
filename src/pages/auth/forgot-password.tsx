@@ -91,7 +91,12 @@ export default function ForgotPasswordPage() {
               <Input
                 id="forgot-email"
                 className={AUTH_INPUT}
-                type="email"
+                // Not type="email": see the same field on the register page.
+                type="text"
+                inputMode="email"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 autoComplete="email"
                 placeholder="输入你的邮箱"
                 value={email}

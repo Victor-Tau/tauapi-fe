@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 
 import { errorMessage } from "@/api/errors"
 import { AppBrand } from "@/components/app-brand"
+import { AuthCaret } from "@/components/auth-caret"
 import { ConnectionIndicator } from "@/components/connection-status"
 import {
   LoginMascots,
@@ -16,8 +17,11 @@ import { siteQueries } from "@/queries/site"
 export const AUTH_LABEL = "text-[15px] font-medium"
 export const AUTH_INPUT =
   "auth-field h-10 rounded-none border-b border-foreground/25 bg-transparent px-0 hover:border-foreground/45 focus-visible:ring-0 aria-invalid:border-destructive aria-invalid:ring-0"
+// `has-disabled:opacity-100`: a disabled button inside (send code before the
+// human check passes) must not grey out a field that can still be typed in;
+// a disabled input and button already dim themselves.
 export const AUTH_INPUT_GROUP =
-  "auth-field h-10 rounded-none border-b border-foreground/25 bg-transparent hover:border-foreground/45 has-[[data-slot=input-group-control]:focus-visible]:ring-0 has-[[data-slot][aria-invalid=true]]:border-destructive has-[[data-slot][aria-invalid=true]]:ring-0"
+  "auth-field h-10 rounded-none border-b border-foreground/25 bg-transparent hover:border-foreground/45 has-disabled:opacity-100 has-[[data-slot=input-group-control]:focus-visible]:ring-0 has-[[data-slot][aria-invalid=true]]:border-destructive has-[[data-slot][aria-invalid=true]]:ring-0"
 // Grows the clickable area of small buttons and links without changing looks.
 export const AUTH_HIT = "relative after:absolute after:-inset-2"
 export const AUTH_BUTTON = "h-12 rounded-full text-[15px]"
@@ -45,7 +49,9 @@ export function AuthShell({
 }) {
   const site = useQuery(siteQueries.status())
   return (
-    <div className="grid min-h-svh bg-background lg:grid-cols-2">
+    // Titles, labels and brand are not content: only what a visitor typed or
+    // may need to quote (inputs, error messages) can be selected.
+    <div className="grid min-h-svh bg-background select-none lg:grid-cols-2 [&_[role=alert]]:select-text [&_input]:select-text">
       <aside className="hidden flex-col overflow-hidden bg-muted/50 lg:flex">
         <header className="flex items-center px-10 py-[26px]">
           <AppBrand />
@@ -74,7 +80,7 @@ export function AuthShell({
             </header>
             <div>{children}</div>
             {site.isError && (
-              <p className="text-center text-xs text-destructive">
+              <p className="text-center text-xs text-destructive select-text">
                 {errorMessage(site.error)}
               </p>
             )}
@@ -88,6 +94,7 @@ export function AuthShell({
         </footer>
       </div>
       <ConnectionIndicator />
+      <AuthCaret />
     </div>
   )
 }

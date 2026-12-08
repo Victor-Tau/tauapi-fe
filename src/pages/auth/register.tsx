@@ -296,7 +296,13 @@ export default function RegisterPage() {
               <InputGroupInput
                 id="reg-email"
                 className="px-0"
-                type="email"
+                // Not type="email": that hides the caret position the custom
+                // caret needs. The form validates the address itself.
+                type="text"
+                inputMode="email"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 autoComplete="email"
                 placeholder="用于接收验证码"
                 value={email}
@@ -313,7 +319,10 @@ export default function RegisterPage() {
               <InputGroupAddon align="inline-end">
                 <InputGroupButton
                   size="xs"
-                  className={cn(AUTH_HIT, "[--press-scale:0.94]")}
+                  className={cn(
+                    AUTH_HIT,
+                    "h-8 rounded-full px-3 [--press-scale:0.94]"
+                  )}
                   onClick={() => void sendCode()}
                   disabled={!canSubmit || cooldown > 0}
                 >

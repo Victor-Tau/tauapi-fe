@@ -57,7 +57,7 @@ export function AppBrand({
   return (
     <span
       className={cn(
-        "flex items-center",
+        "flex items-center select-none",
         compact ? "gap-2.5" : "gap-3",
         className
       )}
