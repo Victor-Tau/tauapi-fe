@@ -14,13 +14,13 @@ import { siteQueries } from "@/queries/site"
 
 // Underlined fields and pill buttons, after the "Welcome back!" mock-up.
 // `auth-field` (styles/motion.css) draws the focus line over the hairline.
-export const AUTH_LABEL = "text-[15px] font-medium"
-// Typed text is 16px at every width (the stock input drops to 14px on
-// desktop), so it holds its own next to the thick caret.
+export const AUTH_LABEL = "text-base font-medium"
+// Typed text is 15px at every width, a size under the 16px label (the stock
+// input is 16px, dropping to 14px on desktop).
 export const AUTH_INPUT =
-  "auth-field h-10 rounded-none border-b border-foreground/25 bg-transparent px-0 hover:border-foreground/45 focus-visible:ring-0 aria-invalid:border-destructive aria-invalid:ring-0 md:text-base"
+  "auth-field h-10 rounded-none border-b border-foreground/25 bg-transparent px-0 hover:border-foreground/45 focus-visible:ring-0 aria-invalid:border-destructive aria-invalid:ring-0 text-[15px] md:text-[15px]"
 /** The input inside an `AUTH_INPUT_GROUP`. */
-export const AUTH_GROUP_INPUT = "px-0 md:text-base"
+export const AUTH_GROUP_INPUT = "px-0 text-[15px] md:text-[15px]"
 // `has-disabled:opacity-100`: a disabled button inside (send code before the
 // human check passes) must not grey out a field that can still be typed in;
 // a disabled input and button already dim themselves.
@@ -75,7 +75,7 @@ export function AuthShell({
           <ModeToggle />
         </header>
         <main className="flex flex-1 items-center justify-center p-6 md:p-10">
-          <div className="auth-swap flex w-full max-w-sm flex-col gap-10">
+          <div className="auth-swap flex w-full max-w-sm flex-col gap-14">
             <header className="flex flex-col items-center gap-3 text-center">
               <h1 className="text-4xl font-bold tracking-[-0.8px]">{title}</h1>
               {description && (
