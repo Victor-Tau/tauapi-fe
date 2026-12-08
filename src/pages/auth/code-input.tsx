@@ -13,9 +13,15 @@ const LENGTH = 6
 const clean = (text: string) => text.toUpperCase().replace(/[^A-Z0-9]/g, "")
 
 /**
- * Six boxes for a fixed-length alphanumeric code, one input per box so each
- * character can be edited on its own. Typed letters are upper-cased and
- * anything outside A–Z/0–9 is dropped; pasting fills from the current box.
+ * Six underlined slots for a fixed-length alphanumeric code, one input per
+ * slot so each character can be edited on its own. Typed letters are
+ * upper-cased and anything outside A–Z/0–9 is dropped; pasting fills from the
+ * current slot.
+ *
+ * Each input keeps its text invisible and a span on top draws the character,
+ * so a newly typed one can spring in (`code-char`, styles/motion.css). The
+ * slots share the auth pages' underline: grey when empty, darker once filled,
+ * and the focused one draws the same line as the other fields.
  *
  * `value` keeps a space for an empty box (trailing spaces trimmed), so a
  * complete code has six characters and no spaces.
@@ -121,44 +127,63 @@ export function CodeInput({
     <div
       role="group"
       aria-label="验证码"
-      className={cn("grid grid-cols-6 gap-2", className)}
+      className={cn("grid grid-cols-6 gap-3", className)}
       onBlur={groupBlur}
     >
       {slots.map((char, i) => (
-        <input
-          key={i}
-          ref={(el) => {
-            inputs.current[i] = el
-          }}
-          id={i === 0 ? id : undefined}
-          aria-label={`第 ${i + 1} 位`}
-          aria-invalid={ariaInvalid}
-          aria-describedby={ariaDescribedBy}
-          autoComplete={i === 0 ? autoComplete : "off"}
-          type="text"
-          inputMode="text"
-          autoCapitalize="characters"
-          autoCorrect="off"
-          spellCheck={false}
-          value={char}
-          disabled={disabled}
-          onChange={(event) => change(i, event.target.value)}
-          onKeyDown={(event) => keyDown(i, event)}
-          onPaste={(event) => paste(i, event)}
-          // Selecting the character lets typing replace it in place.
-          onFocus={(event) => event.target.select()}
-          onMouseUp={(event) => {
-            event.preventDefault()
-            event.currentTarget.select()
-          }}
-          className={cn(
-            "h-12 w-full min-w-0 rounded-md border border-foreground/25 bg-transparent text-center font-mono text-lg font-medium caret-transparent transition-[border-color,box-shadow] outline-none selection:bg-foreground/10",
-            "hover:border-foreground/45 focus:border-foreground focus:ring-2 focus:ring-foreground/10",
-            invalid &&
-              "border-destructive hover:border-destructive focus:border-destructive focus:ring-destructive/20",
-            "disabled:cursor-not-allowed disabled:opacity-50"
+        <div key={i} className="relative">
+          <input
+            ref={(el) => {
+              inputs.current[i] = el
+            }}
+            id={i === 0 ? id : undefined}
+            aria-label={`第 ${i + 1} 位`}
+            aria-invalid={ariaInvalid}
+            aria-describedby={ariaDescribedBy}
+            autoComplete={i === 0 ? autoComplete : "off"}
+            type="text"
+            inputMode="text"
+            autoCapitalize="characters"
+            autoCorrect="off"
+            spellCheck={false}
+            value={char}
+            disabled={disabled}
+            onChange={(event) => change(i, event.target.value)}
+            onKeyDown={(event) => keyDown(i, event)}
+            onPaste={(event) => paste(i, event)}
+            // Selecting the character lets typing replace it in place.
+            onFocus={(event) => event.target.select()}
+            onMouseUp={(event) => {
+              event.preventDefault()
+              event.currentTarget.select()
+            }}
+            className={cn(
+              "auth-field auth-field-center h-12 w-full min-w-0 cursor-text rounded-none border-b-2 bg-transparent text-center font-mono text-2xl text-transparent outline-none selection:bg-transparent selection:text-transparent",
+              // An empty slot shows the caret; a filled one is selected whole.
+              char ? "caret-transparent" : "caret-foreground",
+              invalid
+                ? "border-destructive/60"
+                : char
+                  ? "border-foreground/60"
+                  : "border-foreground/20 hover:border-foreground/45",
+              "disabled:cursor-not-allowed disabled:opacity-50"
+            )}
+          />
+          {char && (
+            <span
+              // Remounts per character, so replacing one replays the pop.
+              key={char}
+              aria-hidden="true"
+              className={cn(
+                "code-char pointer-events-none absolute inset-0 flex items-center justify-center font-mono text-2xl font-semibold",
+                invalid && "text-destructive",
+                disabled && "opacity-50"
+              )}
+            >
+              {char}
+            </span>
           )}
-        />
+        </div>
       ))}
     </div>
   )

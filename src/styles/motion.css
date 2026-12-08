@@ -550,6 +550,64 @@ html.theme-switching::view-transition-new(auth-footer) {
     }
 }
 
+/* Auth fields (AUTH_INPUT / AUTH_INPUT_GROUP in auth-shell.tsx, and the
+   code slots): focusing draws a 2px line across the resting hairline, so a
+   click visibly lands. It is a background layer because an <input> has no
+   pseudo-elements; border-box origin puts it on top of the bottom border.
+   The line grows slowly and retracts fast, like everything else here.
+   Unlayered on purpose: the inputs carry their own transition utilities. */
+.auth-field {
+    background-image: linear-gradient(
+        var(--auth-line, var(--foreground)),
+        var(--auth-line, var(--foreground))
+    );
+    background-repeat: no-repeat;
+    background-origin: border-box;
+    background-position: left bottom;
+    background-size: 0% 2px;
+    transition:
+        background-size 180ms var(--ease-swift-snappy),
+        border-color 160ms var(--ease-swift-snappy);
+}
+/* Code slots are short, so their line grows out of the middle. */
+.auth-field-center {
+    background-position: center bottom;
+}
+/* A group keeps its line while its show/hide toggle is being used. */
+.auth-field:focus-visible,
+.auth-field:has([data-slot="input-group-control"]:focus-visible),
+.auth-field:has([data-slot="password-toggle"]:focus) {
+    background-size: 100% 2px;
+    transition-duration: 360ms, 160ms;
+    transition-timing-function: var(--ease-swift-fluid), var(--ease-swift-snappy);
+}
+.auth-field[aria-invalid="true"],
+.auth-field:has([aria-invalid="true"]) {
+    --auth-line: var(--destructive);
+}
+
+/* The placeholder steps aside as the field takes focus. */
+:is(.auth-field, .auth-field [data-slot="input-group-control"])::placeholder {
+    transition:
+        opacity 200ms var(--ease-swift-snappy),
+        transform 320ms var(--ease-swift-fluid);
+}
+:is(.auth-field, .auth-field [data-slot="input-group-control"]):focus-visible::placeholder {
+    opacity: 0.55;
+    transform: translateX(6px);
+}
+
+/* Code slots: a typed character springs up into its slot. */
+.code-char {
+    animation: code-char-in 280ms var(--ease-spring-pop);
+}
+@keyframes code-char-in {
+    from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.6);
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     ::view-transition-group(*),
     ::view-transition-old(*),

@@ -8,6 +8,14 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group"
+import { cn } from "@/lib/utils"
+
+// The two icons share one box. The one leaving shuts like an eyelid (fast);
+// the one arriving opens on a spring just after, so a toggle reads as a blink.
+const EYE = "absolute inset-0 size-4 transition-[scale,opacity]"
+const EYE_SHOWN =
+  "opacity-100 delay-75 duration-300 ease-(--ease-spring-pop)"
+const EYE_HIDDEN = "scale-y-0 opacity-0 duration-150 ease-(--ease-swift-snappy)"
 
 /** Underlined password field with a show/hide toggle. */
 export function PasswordInput({
@@ -34,12 +42,17 @@ export function PasswordInput({
       />
       <InputGroupAddon align="inline-end">
         <InputGroupButton
+          data-slot="password-toggle"
           size="icon-xs"
-          className={AUTH_HIT}
+          // A 28px target needs a deeper press than the default 0.98 to show.
+          className={cn(AUTH_HIT, "rounded-full [--press-scale:0.82]")}
           aria-label={visible ? "隐藏密码" : "显示密码"}
           onClick={() => setVisible((value) => !value)}
         >
-          {visible ? <EyeOffIcon /> : <EyeIcon />}
+          <span aria-hidden="true" className="relative inline-flex size-4">
+            <EyeIcon className={cn(EYE, visible ? EYE_HIDDEN : EYE_SHOWN)} />
+            <EyeOffIcon className={cn(EYE, visible ? EYE_SHOWN : EYE_HIDDEN)} />
+          </span>
         </InputGroupButton>
       </InputGroupAddon>
     </InputGroup>

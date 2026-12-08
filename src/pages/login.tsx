@@ -4,18 +4,15 @@ import {
   ArrowLeftIcon,
   ArrowRightIcon,
   CircleAlertIcon,
-  EyeIcon,
-  EyeOffIcon,
   RotateCwIcon,
 } from "lucide-react"
 
 import { ApiError, errorMessage } from "@/api/errors"
 import { securityErrorMessage } from "@/api/security"
 import {
+  AUTH_ARROW,
   AUTH_BUTTON,
-  AUTH_HIT,
   AUTH_INPUT,
-  AUTH_INPUT_GROUP,
   AUTH_LABEL,
   AUTH_LINK,
   AuthShell,
@@ -30,22 +27,16 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@/components/ui/input-group"
 import { PendingLabel } from "@/components/pending-label"
 import { useAuth } from "@/hooks/use-auth"
 import { useAuthTurnstile } from "@/hooks/use-auth-turnstile"
+import { PasswordInput } from "./auth/password-input"
 
 export default function LoginPage() {
   const auth = useAuth()
   const turnstile = useAuthTurnstile()
   const [username, setUsername] = useState("")
   const [password, setPassword] = useState("")
-  const [passwordVisible, setPasswordVisible] = useState(false)
   const [typing, setTyping] = useState(false)
   const [passwordFocused, setPasswordFocused] = useState(false)
   const [pending, setPending] = useState(false)
@@ -222,32 +213,18 @@ export default function LoginPage() {
               <FieldLabel className={AUTH_LABEL} htmlFor="password">
                 密码
               </FieldLabel>
-              <InputGroup className={AUTH_INPUT_GROUP}>
-                <InputGroupInput
-                  className="px-0"
-                  id="password"
-                  name="password"
-                  type={passwordVisible ? "text" : "password"}
-                  autoComplete="current-password"
-                  placeholder="输入你的密码"
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  onFocus={() => setPasswordFocused(true)}
-                  onBlur={() => setPasswordFocused(false)}
-                  disabled={busy}
-                  required
-                />
-                <InputGroupAddon align="inline-end">
-                  <InputGroupButton
-                    size="icon-xs"
-                    className={AUTH_HIT}
-                    aria-label={passwordVisible ? "隐藏密码" : "显示密码"}
-                    onClick={() => setPasswordVisible((value) => !value)}
-                  >
-                    {passwordVisible ? <EyeOffIcon /> : <EyeIcon />}
-                  </InputGroupButton>
-                </InputGroupAddon>
-              </InputGroup>
+              <PasswordInput
+                id="password"
+                name="password"
+                autoComplete="current-password"
+                placeholder="输入你的密码"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                onFocus={() => setPasswordFocused(true)}
+                onBlur={() => setPasswordFocused(false)}
+                disabled={busy}
+                required
+              />
               <div className="flex justify-end">
                 <Link
                   to="/forgot-password"
@@ -293,7 +270,10 @@ export default function LoginPage() {
                   busy={busy ? "正在登录…" : "正在恢复会话…"}
                 >
                   登录控制台
-                  <ArrowRightIcon data-icon="inline-end" />
+                  <ArrowRightIcon
+                    data-icon="inline-end"
+                    className={AUTH_ARROW}
+                  />
                 </PendingLabel>
               </Button>
             </Field>

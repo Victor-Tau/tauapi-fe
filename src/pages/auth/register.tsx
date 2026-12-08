@@ -313,7 +313,7 @@ export default function RegisterPage() {
               <InputGroupAddon align="inline-end">
                 <InputGroupButton
                   size="xs"
-                  className={AUTH_HIT}
+                  className={cn(AUTH_HIT, "[--press-scale:0.94]")}
                   onClick={() => void sendCode()}
                   disabled={!canSubmit || cooldown > 0}
                 >
@@ -345,7 +345,7 @@ export default function RegisterPage() {
             <FieldLabel className={AUTH_LABEL} htmlFor="reg-code">
               验证码
             </FieldLabel>
-            <div className="relative mt-2">
+            <div className="relative">
               <CodeInput
                 id="reg-code"
                 autoComplete="one-time-code"

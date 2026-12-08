@@ -12,14 +12,18 @@ import { ModeToggle } from "@/components/mode-toggle"
 import { siteQueries } from "@/queries/site"
 
 // Underlined fields and pill buttons, after the "Welcome back!" mock-up.
+// `auth-field` (styles/motion.css) draws the focus line over the hairline.
 export const AUTH_LABEL = "text-[15px] font-medium"
 export const AUTH_INPUT =
-  "h-10 rounded-none border-b border-foreground/25 bg-transparent px-0 transition-[border-color] hover:border-foreground/45 focus-visible:border-foreground focus-visible:ring-0 aria-invalid:border-destructive aria-invalid:ring-0"
+  "auth-field h-10 rounded-none border-b border-foreground/25 bg-transparent px-0 hover:border-foreground/45 focus-visible:ring-0 aria-invalid:border-destructive aria-invalid:ring-0"
 export const AUTH_INPUT_GROUP =
-  "h-10 rounded-none border-b border-foreground/25 bg-transparent transition-[border-color] hover:border-foreground/45 has-[[data-slot=input-group-control]:focus-visible]:border-foreground has-[[data-slot=input-group-control]:focus-visible]:ring-0 has-[[data-slot][aria-invalid=true]]:border-destructive has-[[data-slot][aria-invalid=true]]:ring-0"
+  "auth-field h-10 rounded-none border-b border-foreground/25 bg-transparent hover:border-foreground/45 has-[[data-slot=input-group-control]:focus-visible]:ring-0 has-[[data-slot][aria-invalid=true]]:border-destructive has-[[data-slot][aria-invalid=true]]:ring-0"
 // Grows the clickable area of small buttons and links without changing looks.
 export const AUTH_HIT = "relative after:absolute after:-inset-2"
 export const AUTH_BUTTON = "h-12 rounded-full text-[15px]"
+// Arrow inside a button: leans a little towards where it points on hover.
+export const AUTH_ARROW =
+  "transition-transform duration-200 ease-(--ease-swift-snappy) group-hover/button:translate-x-1"
 export const AUTH_LINK =
   "relative font-medium after:absolute after:-inset-x-1 after:-inset-y-2 text-foreground underline-offset-4 hover:underline"
 
