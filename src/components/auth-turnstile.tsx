@@ -233,6 +233,9 @@ function ChallengeBody({
       : stalled && !passed
         ? "未响应，可尝试重新验证"
         : null
+  // The last hint shown, kept while the row collapses after a retry.
+  const [shownHint, setShownHint] = useState(hint)
+  if (hint !== null && hint !== shownHint) setShownHint(hint)
 
   return (
     <>
@@ -245,57 +248,64 @@ function ChallengeBody({
           {PHASE_TEXT[phase]}
         </DialogDescription>
       </DialogHeader>
-      {/* Reserves the widget's box, so the card does not grow under it: the
-          full-width strip, or the compact square where that does not fit
-          (Turnstile needs 300px for the strip). */}
-      <div className="@container">
-        <div className="relative mx-auto min-h-[65px] @max-[299px]:min-h-[140px] @max-[299px]:w-[150px]">
-          {passed ? (
-            // The widget is gone (removed with its iframe); the mark stays.
-            <div className="absolute inset-0 flex items-center justify-center gap-2 rounded-md bg-row-alt font-medium">
-              <CircleCheckIcon
-                className="turnstile-passed size-5 text-success-text"
-                aria-hidden="true"
-              />
-              验证通过
-            </div>
-          ) : (
-            <>
-              {(phase === "loading" || phase === "running") && (
-                <Skeleton className="turnstile-skeleton absolute inset-0" />
-              )}
-              {entered && (
-                <TurnstileWidget
-                  key={attempt}
-                  siteKey={challenge.siteKey}
-                  onPhase={changePhase}
-                  onToken={pass}
+      {/* One block, so the collapsed hint adds no gap under the widget. */}
+      <div className="flex flex-col">
+        {/* Reserves the widget's box, so the card does not grow under it: the
+            full-width strip, or the compact square where that does not fit
+            (Turnstile needs 300px for the strip). */}
+        <div className="@container">
+          <div className="relative mx-auto min-h-[65px] @max-[299px]:min-h-[140px] @max-[299px]:w-[150px]">
+            {passed ? (
+              // The widget is gone (removed with its iframe); the mark stays.
+              <div className="absolute inset-0 flex items-center justify-center gap-2 rounded-md bg-row-alt font-medium">
+                <CircleCheckIcon
+                  className="turnstile-passed size-5 text-success-text"
+                  aria-hidden="true"
                 />
-              )}
-            </>
-          )}
+                验证通过
+              </div>
+            ) : (
+              <>
+                {(phase === "loading" || phase === "running") && (
+                  <Skeleton className="turnstile-skeleton absolute inset-0" />
+                )}
+                {entered && (
+                  <TurnstileWidget
+                    key={attempt}
+                    siteKey={challenge.siteKey}
+                    onPhase={changePhase}
+                    onToken={pass}
+                  />
+                )}
+              </>
+            )}
+          </div>
         </div>
-      </div>
-      {/* Always laid out, so the card keeps its size when the hint appears. */}
-      <div
-        className="turnstile-hint flex min-h-8 items-center justify-between gap-3"
-        data-visible={hint !== null}
-        aria-hidden={hint === null}
-      >
-        <span role="status" className="text-xs text-muted-foreground">
-          {hint}
-        </span>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          tabIndex={hint === null ? -1 : undefined}
-          disabled={hint === null}
-          onClick={retry}
+        {/* Collapsed to nothing until a retry is offered; then the card
+            grows to show it. Keeps its text while it collapses again. */}
+        <div
+          className="turnstile-hint"
+          data-visible={hint !== null}
+          aria-hidden={hint === null}
         >
-          <RotateCwIcon data-icon="inline-start" />
-          重新验证
-        </Button>
+          {/* The negative margin and padding leave room for the focus ring. */}
+          <div className="-mx-1 -mb-1 flex items-center justify-between gap-3 px-1 pt-3 pb-1">
+            <span role="status" className="text-xs text-muted-foreground">
+              {shownHint}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              tabIndex={hint === null ? -1 : undefined}
+              disabled={hint === null}
+              onClick={retry}
+            >
+              <RotateCwIcon data-icon="inline-start" />
+              重新验证
+            </Button>
+          </div>
+        </div>
       </div>
     </>
   )

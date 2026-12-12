@@ -644,15 +644,29 @@ html.theme-switching::view-transition-new(auth-footer) {
     50% { opacity: 0.45; }
 }
 
-/* "未响应，可尝试重新验证": its row is always laid out; only opacity changes. */
+/* "未响应，可尝试重新验证": collapsed (no height) until a retry is offered,
+   then the card grows to show it. A rare event, so animating the row's
+   height is fine; the inner block clips while it opens. */
 .turnstile-hint {
+    display: grid;
+    grid-template-rows: 0fr;
     opacity: 0;
     pointer-events: none;
-    transition: opacity 200ms var(--ease-swift-fluid);
+    transition:
+        grid-template-rows 240ms var(--ease-swift-fluid),
+        opacity 160ms var(--ease-swift-fluid);
+}
+.turnstile-hint > * {
+    min-height: 0;
+    overflow: hidden;
 }
 .turnstile-hint[data-visible="true"] {
+    grid-template-rows: 1fr;
     opacity: 1;
     pointer-events: auto;
+    transition:
+        grid-template-rows 240ms var(--ease-swift-fluid),
+        opacity 200ms var(--ease-swift-fluid) 80ms;
 }
 
 /* Thick caret drawn over the focused auth input (components/auth-caret.tsx).
