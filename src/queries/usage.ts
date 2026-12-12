@@ -2,6 +2,7 @@ import { keepPreviousData, queryOptions } from "@tanstack/react-query"
 
 import type { UsageLogFilters } from "@/api/schemas/usage"
 import {
+  getMonthlyRanking,
   getOwnDailyTokens,
   getOwnRangeTotals,
   getOwnTokenTrend,
@@ -71,5 +72,12 @@ export const usageQueries = {
       queryFn: ({ signal }) =>
         getOwnDailyTokens(startTimestamp, maxRangeDays, signal),
       staleTime: 10 * 60_000,
+    }),
+  /** This month's top spenders across the site. */
+  monthlyRanking: () =>
+    queryOptions({
+      queryKey: [...USAGE, "monthly-ranking"] as const,
+      queryFn: ({ signal }) => getMonthlyRanking(signal),
+      staleTime: 60_000,
     }),
 }

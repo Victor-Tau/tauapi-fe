@@ -1,6 +1,6 @@
 import { apiClient } from './request'
 import { listSchema, pageSchema, parseData } from './schemas/common'
-import { logSchema, quotaDataSchema, statSchema, type UsageLog, type UsageLogFilters } from './schemas/usage'
+import { logSchema, monthlyRankingSchema, quotaDataSchema, statSchema, type UsageLog, type UsageLogFilters } from './schemas/usage'
 import { queryString, validateFilters } from './shared'
 import { tokenBreakdown } from '@/domain/log-other'
 import { localDateKey, type DateRange } from '@/utils/date'
@@ -173,4 +173,9 @@ export async function getOwnRangeTotals(range: DateRange, signal?: AbortSignal):
     quota: totals.quota + row.quota,
     tokens: totals.tokens + row.token_used,
   }), { requests: 0, quota: 0, tokens: 0 })
+}
+
+/** This month's top 10 spenders (Beijing time); needs a login session. */
+export async function getMonthlyRanking(signal?: AbortSignal) {
+  return parseData(monthlyRankingSchema, await apiClient.request('/api/data/users/monthly-ranking', { signal }), '消费排行榜')
 }

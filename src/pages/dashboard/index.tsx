@@ -51,6 +51,7 @@ import { usageQueries } from "@/queries/usage"
 import { userQueries } from "@/queries/user"
 
 import { AnnouncementsCard } from "./announcements-card"
+import { ConsumptionRankingCard } from "./consumption-ranking-card"
 import { TokenTrendChart, TokenTrendSummary } from "./token-trend-card"
 
 const PERIODS = {
@@ -151,6 +152,9 @@ export default function DashboardPage() {
       queryKey: userQueries.self().queryKey,
     })
     void lifetime.refetch()
+    void queryClient.invalidateQueries({
+      queryKey: usageQueries.monthlyRanking().queryKey,
+    })
     // Announcements come with the site status.
     void site.refetch()
   }
@@ -327,64 +331,74 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>快速开始</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ol className="flex flex-col gap-5">
-              <QuickStep
-                index={1}
-                title="创建专属密钥"
-                body="按应用设置额度与模型权限。"
-              >
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="self-start"
-                  nativeButton={false}
-                  render={<Link to="/keys?create=1" />}
-                >
-                  <PlusIcon data-icon="inline-start" />
-                  添加 API 密钥
-                </Button>
-              </QuickStep>
-              <QuickStep
-                index={2}
-                title="接入兼容 SDK"
-                body="在客户端配置密钥和调用地址。"
-              >
-                <EndpointField label="调用地址" url={SDK_BASE_URL} />
-              </QuickStep>
-              <QuickStep
-                index={3}
-                title="配置 Claude Code / Codex"
-                body="复制配置示例，替换为你的 API 密钥即可使用。"
-              >
-                <div className="flex flex-wrap gap-2">
-                  <ConfigExampleDialog
-                    icon={<FileJsonIcon data-icon="inline-start" />}
-                    label="Claude Code 配置"
-                    title="Claude Code 配置示例"
-                    description="保存为 ~/.claude/settings.json，并将 ANTHROPIC_AUTH_TOKEN 替换为你的 API 密钥。"
-                    config={CLAUDE_CODE_SETTINGS}
-                  />
-                  <ConfigExampleDialog
-                    icon={<FileCodeIcon data-icon="inline-start" />}
-                    label="Codex 配置"
-                    title="Codex 配置示例"
-                    description="保存为 ~/.codex/config.toml，并将 experimental_bearer_token 替换为你的 API 密钥。"
-                    config={CODEX_CONFIG}
-                  />
-                </div>
-              </QuickStep>
-            </ol>
-          </CardContent>
-        </Card>
+        <ConsumptionRankingCard />
       </div>
 
-      <AnnouncementsCard config={config} loading={site.isPending} />
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <AnnouncementsCard config={config} loading={site.isPending} />
+        <QuickStartCard />
+      </div>
     </div>
+  )
+}
+
+/** Steps to make the first call: a key, the endpoint, client configs. */
+function QuickStartCard() {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>快速开始</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <ol className="flex flex-col gap-5">
+          <QuickStep
+            index={1}
+            title="创建专属密钥"
+            body="按应用设置额度与模型权限。"
+          >
+            <Button
+              variant="outline"
+              size="sm"
+              className="self-start"
+              nativeButton={false}
+              render={<Link to="/keys?create=1" />}
+            >
+              <PlusIcon data-icon="inline-start" />
+              添加 API 密钥
+            </Button>
+          </QuickStep>
+          <QuickStep
+            index={2}
+            title="接入兼容 SDK"
+            body="在客户端配置密钥和调用地址。"
+          >
+            <EndpointField label="调用地址" url={SDK_BASE_URL} />
+          </QuickStep>
+          <QuickStep
+            index={3}
+            title="配置 Claude Code / Codex"
+            body="复制配置示例，替换为你的 API 密钥即可使用。"
+          >
+            <div className="flex flex-wrap gap-2">
+              <ConfigExampleDialog
+                icon={<FileJsonIcon data-icon="inline-start" />}
+                label="Claude Code 配置"
+                title="Claude Code 配置示例"
+                description="保存为 ~/.claude/settings.json，并将 ANTHROPIC_AUTH_TOKEN 替换为你的 API 密钥。"
+                config={CLAUDE_CODE_SETTINGS}
+              />
+              <ConfigExampleDialog
+                icon={<FileCodeIcon data-icon="inline-start" />}
+                label="Codex 配置"
+                title="Codex 配置示例"
+                description="保存为 ~/.codex/config.toml，并将 experimental_bearer_token 替换为你的 API 密钥。"
+                config={CODEX_CONFIG}
+              />
+            </div>
+          </QuickStep>
+        </ol>
+      </CardContent>
+    </Card>
   )
 }
 

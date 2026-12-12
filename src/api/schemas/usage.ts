@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { parseLogOther } from '@/domain/log-other'
 import { integer, nonnegative, number } from './common'
+import { pebbleSchema } from './user'
 
 /** One call/billing record of `/api/log/self`. */
 export const logSchema = z.object({
@@ -69,3 +70,26 @@ export const logFiltersSchema = z
   )
 
 export type UsageLogFilters = z.input<typeof logFiltersSchema>
+
+/** `GET /api/data/users/monthly-ranking`: this month's (Beijing time) top spenders. */
+export const monthlyRankingSchema = z.object({
+  /** "2026-12" */
+  month: z.string(),
+  timezone: z.string().optional(),
+  /** USD / CNY / CUSTOM, or TOKENS when amounts are raw quota. */
+  currency: z.string(),
+  currency_symbol: z.string(),
+  entries: z.array(
+    z.object({
+      rank: integer.positive(),
+      /** Only the first character of the username is ever sent. */
+      username_initial: z.string(),
+      /** Already converted and formatted to 2 decimals (raw quota for TOKENS). */
+      amount: z.string(),
+      vip_level: integer.nullable().optional(),
+      pebble: pebbleSchema.nullable().optional().catch(null),
+    })
+  ),
+})
+
+export type MonthlyRanking = z.infer<typeof monthlyRankingSchema>
