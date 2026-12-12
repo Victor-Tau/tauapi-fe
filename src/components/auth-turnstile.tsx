@@ -11,7 +11,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Spinner } from "@/components/ui/spinner"
 import type {
   TurnstileChallenge,
   useAuthTurnstile,
@@ -90,6 +89,16 @@ const PHASE_TEXT: Record<Phase, string> = {
 /** How long the card shows the passed check before it closes. */
 const PASSED_MS = 700
 
+/**
+ * After this long in one phase without passing, the card offers a fresh
+ * check. Waiting for a click on Cloudflare's checkbox gets longer.
+ */
+const STALL_MS: Partial<Record<Phase, number>> = {
+  loading: 10_000,
+  running: 10_000,
+  interactive: 30_000,
+}
+
 function TurnstileWidget({
   siteKey,
   onPhase,
@@ -145,6 +154,8 @@ function TurnstileWidget({
       })
       .catch(fail)
 
+    // Unmounting (passed, retried, card closed) unloads Cloudflare's iframe
+    // with turnstile.remove — hiding it would leave it running.
     return () => {
       active = false
       removeWidget?.()
@@ -164,20 +175,28 @@ function TurnstileWidget({
 /** Content of the check card for one challenge; remounted for the next. */
 function ChallengeBody({
   challenge,
+  entered,
   onPass,
   onClose,
 }: {
   challenge: TurnstileChallenge
+  /**
+   * The card's entrance has finished. Cloudflare's script and widget only
+   * start then: their main-thread work would otherwise stall the animation.
+   */
+  entered: boolean
   onPass: (token: string) => void
   onClose: () => void
 }) {
   const [phase, setPhase] = useState<Phase>("loading")
   const [attempt, setAttempt] = useState(0)
+  const [stalled, setStalled] = useState(false)
   const passed = phase === "passed"
 
   // Once passed, later widget events (an expiry, say) change nothing.
   const changePhase = useCallback((next: Phase) => {
     setPhase((current) => (current === "passed" ? current : next))
+    setStalled(false)
   }, [])
   const pass = useCallback(
     (token: string) => {
@@ -187,6 +206,12 @@ function ChallengeBody({
     [onPass]
   )
 
+  function retry() {
+    setPhase("loading")
+    setStalled(false)
+    setAttempt((previous) => previous + 1)
+  }
+
   // The request is already on its way; the card stays for the check mark.
   useEffect(() => {
     if (!passed) return
@@ -194,9 +219,24 @@ function ChallengeBody({
     return () => window.clearTimeout(id)
   }, [passed, onClose])
 
+  // A phase that drags on (the widget hung, or never answered) offers a retry.
+  const stallMs = STALL_MS[phase]
+  useEffect(() => {
+    if (!entered || stallMs === undefined) return
+    const id = window.setTimeout(() => setStalled(true), stallMs)
+    return () => window.clearTimeout(id)
+  }, [entered, stallMs, phase, attempt])
+
+  const hint =
+    phase === "error"
+      ? "验证未完成，可尝试重新验证"
+      : stalled && !passed
+        ? "未响应，可尝试重新验证"
+        : null
+
   return (
     <>
-      <DialogHeader className="pr-0">
+      <DialogHeader>
         <DialogTitle className="flex items-center gap-2">
           <ShieldCheckIcon className="size-[18px]" aria-hidden="true" />
           安全验证
@@ -210,53 +250,52 @@ function ChallengeBody({
           (Turnstile needs 300px for the strip). */}
       <div className="@container">
         <div className="relative mx-auto min-h-[65px] @max-[299px]:min-h-[140px] @max-[299px]:w-[150px]">
-          {(phase === "loading" || phase === "running") && (
-            <Skeleton className="absolute inset-0" />
+          {passed ? (
+            // The widget is gone (removed with its iframe); the mark stays.
+            <div className="absolute inset-0 flex items-center justify-center gap-2 rounded-md bg-row-alt font-medium">
+              <CircleCheckIcon
+                className="turnstile-passed size-5 text-success-text"
+                aria-hidden="true"
+              />
+              验证通过
+            </div>
+          ) : (
+            <>
+              {(phase === "loading" || phase === "running") && (
+                <Skeleton className="turnstile-skeleton absolute inset-0" />
+              )}
+              {entered && (
+                <TurnstileWidget
+                  key={attempt}
+                  siteKey={challenge.siteKey}
+                  onPhase={changePhase}
+                  onToken={pass}
+                />
+              )}
+            </>
           )}
-          <TurnstileWidget
-            key={attempt}
-            siteKey={challenge.siteKey}
-            onPhase={changePhase}
-            onToken={pass}
-          />
         </div>
       </div>
-      <div className="flex min-h-8 items-center justify-between gap-3">
-        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          {passed ? (
-            <CircleCheckIcon
-              className="turnstile-passed size-4 text-success-text"
-              aria-hidden="true"
-            />
-          ) : (
-            phase !== "error" &&
-            phase !== "interactive" && (
-              <Spinner className="size-3.5" aria-hidden="true" />
-            )
-          )}
-          由 Cloudflare 提供保护
+      {/* Always laid out, so the card keeps its size when the hint appears. */}
+      <div
+        className="turnstile-hint flex min-h-8 items-center justify-between gap-3"
+        data-visible={hint !== null}
+        aria-hidden={hint === null}
+      >
+        <span role="status" className="text-xs text-muted-foreground">
+          {hint}
         </span>
-        {!passed && (
-          <div className="flex items-center gap-2">
-            {phase === "error" && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setPhase("loading")
-                  setAttempt((previous) => previous + 1)
-                }}
-              >
-                <RotateCwIcon data-icon="inline-start" />
-                重试
-              </Button>
-            )}
-            <Button type="button" variant="ghost" size="sm" onClick={onClose}>
-              取消
-            </Button>
-          </div>
-        )}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          tabIndex={hint === null ? -1 : undefined}
+          disabled={hint === null}
+          onClick={retry}
+        >
+          <RotateCwIcon data-icon="inline-start" />
+          重新验证
+        </Button>
       </div>
     </>
   )
@@ -278,6 +317,17 @@ export function AuthTurnstile({
   const { site, misconfigured, ready, challenge, passChallenge, closeChallenge } =
     check
   const card = useRef<HTMLDivElement>(null)
+  // Set once the card's entrance transition has finished (Base UI reports
+  // it); the widget waits for it. Cleared as soon as the card starts closing.
+  const [entered, setEntered] = useState(false)
+  const open = challenge?.open ?? false
+  if (!open && entered) setEntered(false)
+  // Fallback should the completion event not arrive: the entrance is 240ms.
+  useEffect(() => {
+    if (!open) return
+    const id = window.setTimeout(() => setEntered(true), 400)
+    return () => window.clearTimeout(id)
+  }, [open])
   return (
     <>
       {!ready && !site.isFetching && (
@@ -298,25 +348,26 @@ export function AuthTurnstile({
         </div>
       )}
       <Dialog
-        open={challenge?.open ?? false}
-        onOpenChange={(open) => {
-          if (!open) closeChallenge()
+        open={open}
+        onOpenChange={(next) => {
+          if (!next) closeChallenge()
         }}
+        onOpenChangeComplete={(next) => setEntered(next)}
         // A stray click beside the card must not abandon the sign-in.
         disablePointerDismissal
       >
         <DialogContent
           ref={card}
-          showCloseButton={false}
-          // Focus rests on the card, not on "取消": a key still held from
-          // submitting the form must not cancel the check.
+          // Focus rests on the card, not on the close button: a key still
+          // held from submitting the form must not cancel the check.
           initialFocus={card}
-          className="gap-4 select-none"
+          className="turnstile-card gap-4 select-none"
         >
           {challenge && (
             <ChallengeBody
               key={challenge.id}
               challenge={challenge}
+              entered={entered}
               onPass={passChallenge}
               onClose={closeChallenge}
             />

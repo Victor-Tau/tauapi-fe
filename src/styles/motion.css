@@ -621,6 +621,40 @@ html.theme-switching::view-transition-new(auth-footer) {
     animation: code-char-in 320ms var(--ease-spring-pop);
 }
 
+/* The human check card (auth-turnstile.tsx) enters on the compositor only:
+   opacity + transform, no blur filter, on its own layer. Cloudflare's
+   script starts once this has finished, so it cannot stall the entrance. */
+.turnstile-card.motion-dialog {
+    transition-property: opacity, transform;
+    will-change: opacity, transform;
+}
+.turnstile-card.motion-dialog[data-starting-style],
+.turnstile-card.motion-dialog[data-ending-style] {
+    filter: none;
+}
+
+/* Its placeholder breathes with opacity alone (no background sweep, which
+   repaints on the main thread), so it stays smooth while Turnstile starts. */
+.turnstile-skeleton[data-slot="skeleton"] {
+    background-image: none;
+    will-change: opacity;
+    animation: turnstile-breathe 1400ms ease-in-out infinite;
+}
+@keyframes turnstile-breathe {
+    50% { opacity: 0.45; }
+}
+
+/* "未响应，可尝试重新验证": its row is always laid out; only opacity changes. */
+.turnstile-hint {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 200ms var(--ease-swift-fluid);
+}
+.turnstile-hint[data-visible="true"] {
+    opacity: 1;
+    pointer-events: auto;
+}
+
 /* Thick caret drawn over the focused auth input (components/auth-caret.tsx).
    The anchor sits at the left edge and vertical centre of the input's text
    area and follows it every frame; the slide carries the caret along the
