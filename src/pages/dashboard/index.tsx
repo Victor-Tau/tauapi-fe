@@ -190,7 +190,7 @@ export default function DashboardPage() {
             caption: () => (
               <Link
                 to="/wallet"
-                className="underline-offset-4 hover:text-foreground hover:underline"
+                className="underline underline-offset-4 hover:text-foreground"
               >
                 去充值
               </Link>
@@ -277,75 +277,84 @@ export default function DashboardPage() {
         })}
       </div>
 
+      {/* Two independent columns on wide screens: each card keeps its own
+          height, and only the announcements (left) and quick start (right)
+          stretch so both columns end on one line. Narrower, the columns
+          dissolve (contents) and the cards stack in reading order. */}
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
-        <Card>
-          <CardHeader>
-            <CardTitle>用量趋势</CardTitle>
-            <CardDescription>
-              {caption}
-              {trend.data?.complete === false &&
-                "（记录过多，仅统计了最近 30,000 条）"}
-            </CardDescription>
-            <CardAction>
-              <ToggleGroup
-                variant="outline"
-                size="sm"
-                spacing={0}
-                value={[period]}
-                onValueChange={(value) => {
-                  if (isPeriod(value[0])) selectPeriod(value[0])
-                }}
-                aria-label="趋势时段"
-              >
-                {(Object.keys(PERIODS) as Period[]).map((key) => {
-                  // The server rejects ranges beyond its log range limit.
-                  const tooLong = exceedsMaxRange(
-                    resolvePreset(PERIODS[key].preset),
-                    config?.log_max_range_days
-                  )
-                  return (
-                    <ToggleGroupItem
-                      key={key}
-                      value={key}
-                      disabled={tooLong}
-                      title={
-                        tooLong
-                          ? `最大查询范围为 ${config?.log_max_range_days} 天`
-                          : undefined
-                      }
-                    >
-                      {PERIODS[key].label}
-                    </ToggleGroupItem>
-                  )
-                })}
-              </ToggleGroup>
-            </CardAction>
-          </CardHeader>
-          <CardContent
-            className="refreshing flex flex-col gap-5"
-            data-refreshing={trend.isPlaceholderData}
-            aria-busy={trend.isPlaceholderData || undefined}
-          >
-            <TokenTrendSummary trend={trend.data} loading={trend.isPending} />
-            <TokenTrendChart trend={trend.data} loading={trend.isPending} />
-          </CardContent>
-        </Card>
+        <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-6">
+          <Card className="max-xl:order-1">
+            <CardHeader>
+              <CardTitle>用量趋势</CardTitle>
+              <CardDescription>
+                {caption}
+                {trend.data?.complete === false &&
+                  "（记录过多，仅统计了最近 30,000 条）"}
+              </CardDescription>
+              <CardAction>
+                <ToggleGroup
+                  variant="outline"
+                  size="sm"
+                  spacing={0}
+                  value={[period]}
+                  onValueChange={(value) => {
+                    if (isPeriod(value[0])) selectPeriod(value[0])
+                  }}
+                  aria-label="趋势时段"
+                >
+                  {(Object.keys(PERIODS) as Period[]).map((key) => {
+                    // The server rejects ranges beyond its log range limit.
+                    const tooLong = exceedsMaxRange(
+                      resolvePreset(PERIODS[key].preset),
+                      config?.log_max_range_days
+                    )
+                    return (
+                      <ToggleGroupItem
+                        key={key}
+                        value={key}
+                        disabled={tooLong}
+                        title={
+                          tooLong
+                            ? `最大查询范围为 ${config?.log_max_range_days} 天`
+                            : undefined
+                        }
+                      >
+                        {PERIODS[key].label}
+                      </ToggleGroupItem>
+                    )
+                  })}
+                </ToggleGroup>
+              </CardAction>
+            </CardHeader>
+            <CardContent
+              className="refreshing flex flex-col gap-5"
+              data-refreshing={trend.isPlaceholderData}
+              aria-busy={trend.isPlaceholderData || undefined}
+            >
+              <TokenTrendSummary trend={trend.data} loading={trend.isPending} />
+              <TokenTrendChart trend={trend.data} loading={trend.isPending} />
+            </CardContent>
+          </Card>
 
-        <ConsumptionRankingCard />
-      </div>
-
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
-        <AnnouncementsCard config={config} loading={site.isPending} />
-        <QuickStartCard />
+          <AnnouncementsCard
+            config={config}
+            loading={site.isPending}
+            className="max-xl:order-3 xl:flex-1"
+          />
+        </div>
+        <div className="contents xl:flex xl:flex-col xl:gap-6">
+          <ConsumptionRankingCard className="max-xl:order-2" />
+          <QuickStartCard className="max-xl:order-4 xl:flex-1" />
+        </div>
       </div>
     </div>
   )
 }
 
 /** Steps to make the first call: a key, the endpoint, client configs. */
-function QuickStartCard() {
+function QuickStartCard({ className }: { className?: string }) {
   return (
-    <Card>
+    <Card className={className}>
       <CardHeader>
         <CardTitle>快速开始</CardTitle>
       </CardHeader>

@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button"
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
@@ -21,7 +20,9 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
+import { useVipConfig } from "@/hooks/use-vip-config"
 import { cn } from "@/lib/utils"
+import { VipBadge } from "@/pages/profile/vip-badges"
 import { usageQueries } from "@/queries/usage"
 import { formatTokens } from "@/utils/format"
 
@@ -32,10 +33,14 @@ const MEDALS: Record<number, string> = {
   3: "bg-[#f3c9a8] text-[#7c3f1d]",
 }
 
-/** "2026-12" → "2026 年 12 月"; anything unexpected reads "本月". */
+/** The ranking's calendar month ("12月"): the server's, else Beijing time now. */
 function monthLabel(month: string | undefined): string {
-  const match = month?.match(/^(\d{4})-(\d{2})$/)
-  return match ? `${match[1]} 年 ${Number(match[2])} 月` : "本月"
+  const match = month?.match(/^\d{4}-(\d{2})$/)
+  if (match) return `${Number(match[1])}月`
+  return new Intl.DateTimeFormat("zh-CN", {
+    month: "numeric",
+    timeZone: "Asia/Shanghai",
+  }).format(new Date())
 }
 
 /** Adds thousands separators to the server's fixed-point amount ("12345.60"). */
@@ -50,17 +55,18 @@ function formatAmount(data: MonthlyRanking, amount: string): string {
   return `${data.currency_symbol}${groupDigits(amount)}`
 }
 
-export function ConsumptionRankingCard() {
+export function ConsumptionRankingCard({ className }: { className?: string }) {
   const ranking = useQuery(usageQueries.monthlyRanking())
   const data = ranking.data
+  const { tiers } = useVipConfig()
+  // No badge for custom groups (null) or a level the site does not define.
+  const tierOf = (level: number | null | undefined) =>
+    level == null ? undefined : tiers.find((tier) => tier.level === level)
 
   return (
-    <Card>
+    <Card className={className}>
       <CardHeader>
-        <CardTitle>消费排行榜</CardTitle>
-        <CardDescription>
-          {monthLabel(data?.month)}消费 Top 10（北京时间）
-        </CardDescription>
+        <CardTitle>{monthLabel(data?.month)}消费排行榜</CardTitle>
       </CardHeader>
       <CardContent className="flex min-h-0 flex-1 flex-col">
         {ranking.isPending ? (
@@ -86,42 +92,49 @@ export function ConsumptionRankingCard() {
           </Empty>
         ) : data && data.entries.length ? (
           <ol className="flex flex-col gap-0.5">
-            {data.entries.map((entry) => (
-              <li
-                key={entry.rank}
-                className="flex items-center gap-3 rounded-lg px-2 py-1.5 odd:bg-row-alt"
-              >
-                <span
-                  className={cn(
-                    "flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums",
-                    MEDALS[entry.rank] ?? "text-muted-foreground"
-                  )}
-                  aria-label={`第 ${entry.rank} 名`}
+            {data.entries.map((entry) => {
+              const tier = tierOf(entry.vip_level)
+              return (
+                <li
+                  key={entry.rank}
+                  className="flex items-center gap-3 rounded-lg px-2 py-1.5 odd:bg-row-alt"
                 >
-                  {entry.rank}
-                </span>
-                <AvatarFrame level={entry.vip_level} size="sm">
-                  {/* The server sends the resolved look, so the ID is unused. */}
-                  <PebbleAvatar
-                    id={0}
-                    pebble={entry.pebble}
-                    className="size-7"
-                  />
-                </AvatarFrame>
-                <span className="min-w-0 flex-1 truncate font-medium">
-                  {entry.username_initial}
                   <span
-                    className="text-muted-foreground"
-                    aria-label="（已隐藏）"
+                    className={cn(
+                      "flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums",
+                      MEDALS[entry.rank] ?? "text-muted-foreground"
+                    )}
+                    aria-label={`第 ${entry.rank} 名`}
                   >
-                    ***
+                    {entry.rank}
                   </span>
-                </span>
-                <span className="shrink-0 font-medium tabular-nums">
-                  {formatAmount(data, entry.amount)}
-                </span>
-              </li>
-            ))}
+                  <AvatarFrame level={entry.vip_level} size="sm">
+                    {/* The server sends the resolved look, so the ID is unused. */}
+                    <PebbleAvatar
+                      id={0}
+                      pebble={entry.pebble}
+                      className="size-7"
+                    />
+                  </AvatarFrame>
+                  <span className="flex min-w-0 flex-1 items-center gap-2">
+                    <span className="min-w-0 truncate font-medium">
+                      {entry.username_initial}
+                      <span
+                        className="text-muted-foreground"
+                        aria-label="（部分隐藏）"
+                      >
+                        ***
+                      </span>
+                      {entry.username_final}
+                    </span>
+                    {tier && <VipBadge tier={tier} short />}
+                  </span>
+                  <span className="shrink-0 font-medium tabular-nums">
+                    {formatAmount(data, entry.amount)}
+                  </span>
+                </li>
+              )
+            })}
           </ol>
         ) : (
           <Empty>

@@ -808,3 +808,24 @@ html.theme-switching::view-transition-new(auth-footer) {
         animation: none !important;
     }
 }
+
+/* A scroll box that fades out at an edge with more content beyond it
+   (ScrollFade in pages/dashboard/announcements-card.tsx). */
+.scroll-fade {
+    --fade-top: 0px;
+    --fade-bottom: 0px;
+    scrollbar-width: thin;
+    mask-image: linear-gradient(
+        to bottom,
+        transparent 0,
+        #000 var(--fade-top),
+        #000 calc(100% - var(--fade-bottom)),
+        transparent 100%
+    );
+}
+.scroll-fade[data-fade-top="true"] {
+    --fade-top: 20px;
+}
+.scroll-fade[data-fade-bottom="true"] {
+    --fade-bottom: 32px;
+}

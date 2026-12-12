@@ -84,6 +84,8 @@ export const monthlyRankingSchema = z.object({
       rank: integer.positive(),
       /** Only the first character of the username is ever sent. */
       username_initial: z.string(),
+      /** Only the last character; absent on backends that predate it. */
+      username_final: z.string().optional(),
       /** Already converted and formatted to 2 decimals (raw quota for TOKENS). */
       amount: z.string(),
       vip_level: integer.nullable().optional(),

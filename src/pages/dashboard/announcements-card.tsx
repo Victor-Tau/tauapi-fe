@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button"
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
@@ -136,12 +135,60 @@ function AnnouncementItem({ item }: { item: Announcement }) {
   )
 }
 
+/**
+ * A scroll box whose top / bottom edge fades out while there is more to
+ * scroll that way (a CSS mask, so it costs no repaint while scrolling).
+ */
+function ScrollFade({
+  className,
+  children,
+}: {
+  className?: string
+  children: React.ReactNode
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [top, setTop] = useState(false)
+  const [bottom, setBottom] = useState(false)
+
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const update = () => {
+      setTop(el.scrollTop > 1)
+      setBottom(el.scrollTop + el.clientHeight < el.scrollHeight - 1)
+    }
+    update()
+    el.addEventListener("scroll", update, { passive: true })
+    // The box resizes with the column; the list with 展开/收起.
+    const observer = new ResizeObserver(update)
+    observer.observe(el)
+    if (el.firstElementChild) observer.observe(el.firstElementChild)
+    return () => {
+      el.removeEventListener("scroll", update)
+      observer.disconnect()
+    }
+  }, [])
+
+  return (
+    <div
+      ref={ref}
+      className={cn("scroll-fade", className)}
+      data-fade-top={top}
+      data-fade-bottom={bottom}
+    >
+      {children}
+    </div>
+  )
+}
+
 export function AnnouncementsCard({
   config,
   loading,
+  className,
 }: {
   config: SiteStatus | undefined
   loading: boolean
+  className?: string
 }) {
   const items = useMemo(() => {
     if (config?.announcements_enabled === false) return []
@@ -156,12 +203,18 @@ export function AnnouncementsCard({
   }, [config])
 
   return (
-    <Card>
+    <Card className={className}>
       <CardHeader>
-        <CardTitle>公告</CardTitle>
-        <CardDescription>平台最新动态与通知。</CardDescription>
+        <CardTitle className="flex items-baseline gap-2">
+          公告
+          {!loading && items.length > 0 && (
+            <span className="text-xs font-normal text-muted-foreground tabular-nums">
+              {items.length} 条
+            </span>
+          )}
+        </CardTitle>
       </CardHeader>
-      <CardContent>
+      <CardContent className="flex min-h-0 flex-1 flex-col">
         {loading ? (
           <div className="flex flex-col gap-3">
             {Array.from({ length: 3 }, (_, index) => (
@@ -169,11 +222,18 @@ export function AnnouncementsCard({
             ))}
           </div>
         ) : items.length ? (
-          <ul className="flex flex-col divide-y divide-border">
-            {items.map((item, index) => (
-              <AnnouncementItem key={item.id ?? index} item={item} />
-            ))}
-          </ul>
+          // Wide screens: the list fills whatever height the column leaves
+          // (it is positioned out of flow, so it never makes the card taller)
+          // and scrolls beyond that. Narrower, it scrolls past a fixed cap.
+          <div className="relative min-h-0 flex-1 xl:min-h-60">
+            <ScrollFade className="-mr-3 max-h-[480px] overflow-y-auto overscroll-contain pr-3 xl:absolute xl:inset-0 xl:max-h-none">
+              <ul className="flex flex-col divide-y divide-border">
+                {items.map((item, index) => (
+                  <AnnouncementItem key={item.id ?? index} item={item} />
+                ))}
+              </ul>
+            </ScrollFade>
+          </div>
         ) : (
           <Empty>
             <EmptyHeader>
