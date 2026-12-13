@@ -1,154 +1,293 @@
-import { useQuery } from "@tanstack/react-query";
-import { TrophyIcon } from "lucide-react";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query"
+import { ChevronRightIcon, TrophyIcon } from "lucide-react"
 
-import { errorMessage } from "@/api/errors";
-import type { MonthlyRanking } from "@/api/schemas/usage";
-import { AvatarFrame } from "@/components/avatar-frame";
-import { PebbleAvatar } from "@/components/pebble-avatar";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { errorMessage } from "@/api/errors"
+import type { SiteStatus } from "@/api/schemas/site"
+import type { MonthlyRanking } from "@/api/schemas/usage"
+import { AvatarFrame } from "@/components/avatar-frame"
+import { PebbleAvatar } from "@/components/pebble-avatar"
+import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
 import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from "@/components/ui/empty";
-import { Skeleton } from "@/components/ui/skeleton";
-import { useVipConfig } from "@/hooks/use-vip-config";
-import { cn } from "@/lib/utils";
-import { VipBadge } from "@/pages/profile/vip-badges";
-import { usageQueries } from "@/queries/usage";
-import { formatTokens } from "@/utils/format";
+} from "@/components/ui/empty"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@/components/ui/popover"
+import { Skeleton } from "@/components/ui/skeleton"
+import { useVipConfig } from "@/hooks/use-vip-config"
+import { cn } from "@/lib/utils"
+import { VipBadge } from "@/pages/profile/vip-badges"
+import { usageQueries } from "@/queries/usage"
+import { formatQuota, formatTokens, quotaAmount } from "@/utils/format"
 
 /** Medal colours for the top 3 (the gold / silver / bronze of the VIP frames). */
 const MEDALS: Record<number, string> = {
   1: "bg-[#fde68a] text-[#8a5a0b]",
   2: "bg-[#e2e8f0] text-[#475569]",
   3: "bg-[#f3c9a8] text-[#7c3f1d]",
-};
+}
 
 /** The ranking's calendar month ("12月"): the server's, else Beijing time now. */
 function monthLabel(month: string | undefined): string {
-  const match = month?.match(/^\d{4}-(\d{2})$/);
-  if (match) return `${Number(match[1])}月`;
+  const match = month?.match(/^\d{4}-(\d{2})$/)
+  if (match) return `${Number(match[1])}月`
   return new Intl.DateTimeFormat("zh-CN", {
     month: "numeric",
     timeZone: "Asia/Shanghai",
-  }).format(new Date());
+  }).format(new Date())
 }
 
 /** Adds thousands separators to the server's fixed-point amount ("12345.60"). */
 function groupDigits(amount: string): string {
-  const [whole, fraction] = amount.split(".");
-  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  return fraction === undefined ? grouped : `${grouped}.${fraction}`;
+  const [whole, fraction] = amount.split(".")
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")
+  return fraction === undefined ? grouped : `${grouped}.${fraction}`
 }
 
 function formatAmount(data: MonthlyRanking, amount: string): string {
-  if (data.currency === "TOKENS") return formatTokens(Number(amount));
-  return `${data.currency_symbol}${groupDigits(amount)}`;
+  if (data.currency === "TOKENS") return formatTokens(Number(amount))
+  return `${data.currency_symbol}${groupDigits(amount)}`
 }
 
-export function ConsumptionRankingCard({ className }: { className?: string }) {
-  const ranking = useQuery(usageQueries.monthlyRanking());
-  const data = ranking.data;
-  const { tiers } = useVipConfig();
-  // No badge for custom groups (null) or a level the site does not define.
-  const tierOf = (level: number | null | undefined) =>
-    level == null ? undefined : tiers.find((tier) => tier.level === level);
+/**
+ * Where the user's own spend sits against the top 10: "本月第 3 名", the gap
+ * to 10th place, or null when the two amounts are not in the same currency.
+ * The ranking and the user's total come from different server aggregates,
+ * so this is a comparison of amounts, not a lookup of the user's row.
+ */
+function standing(
+  data: MonthlyRanking,
+  quota: number,
+  config: SiteStatus | undefined
+): string | null {
+  if (quota <= 0) return "本月有消费即可上榜"
+  const { amount, unit } = quotaAmount(quota, config)
+  const sameUnit =
+    data.currency === "TOKENS"
+      ? unit === "quota"
+      : unit === data.currency ||
+        (data.currency === "CUSTOM" && unit === data.currency_symbol)
+  if (amount == null || !sameUnit) return null
+  // The ranking's amounts carry 2 decimals; compare at the same precision.
+  const mine = Math.round(amount * 100) / 100
+  const amounts = data.entries.map((entry) => Number(entry.amount))
+  const ahead = amounts.filter((value) => value > mine).length
+  if (amounts.length < 10 || ahead < amounts.length) {
+    return `本月第 ${ahead + 1} 名`
+  }
+  const gap = amounts[amounts.length - 1] - mine + 0.01
+  return `距上榜还差 ${formatAmount(data, gap.toFixed(2))}`
+}
+
+function RankAvatar({
+  entry,
+  className,
+}: {
+  entry: MonthlyRanking["entries"][number]
+  className?: string
+}) {
+  return (
+    <AvatarFrame level={entry.vip_level} size="sm">
+      {/* The server sends the resolved look, so the ID is unused. */}
+      <PebbleAvatar id={0} pebble={entry.pebble} className={className} />
+    </AvatarFrame>
+  )
+}
+
+/**
+ * This month's spend (dashboard KPI row): the user's own total, where it
+ * stands, and the top 3 avatars. Clicking drops down the top 10.
+ */
+export function MonthlySpendCard({
+  spend,
+  spendLoading,
+  config,
+  className,
+}: {
+  /** Raw quota spent this Beijing month. */
+  spend: number | undefined
+  spendLoading: boolean
+  config: SiteStatus | undefined
+  className?: string
+}) {
+  const ranking = useQuery(usageQueries.monthlyRanking())
+  const data = ranking.data
+  const month = monthLabel(data?.month)
+  const caption =
+    data && spend !== undefined ? standing(data, spend, config) : null
 
   return (
-    <Card className={className}>
-      <CardHeader>
-        <CardTitle>{monthLabel(data?.month)}消费排行榜</CardTitle>
-      </CardHeader>
-      <CardContent className="flex min-h-0 flex-1 flex-col">
-        {ranking.isPending ? (
-          <div className="flex flex-col gap-2">
-            {Array.from({ length: 6 }, (_, index) => (
-              <Skeleton key={index} className="h-10 w-full" />
-            ))}
+    <Popover>
+      <PopoverTrigger
+        nativeButton={false}
+        render={
+          <Card
+            className={cn(
+              "cursor-pointer gap-2 px-5 py-5 text-left outline-none select-none",
+              "transition-shadow duration-200 hover:shadow-float data-popup-open:shadow-float",
+              "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+              className
+            )}
+          />
+        }
+        aria-label={`${month}消费，查看前十名`}
+      >
+        <div className="flex min-h-8 items-center gap-2 text-sm text-muted-foreground">
+          <TrophyIcon aria-hidden="true" className="size-4 shrink-0" />
+          <span className="min-w-0 truncate">{month}消费</span>
+          <ChevronRightIcon
+            aria-hidden="true"
+            className="ml-auto size-4 shrink-0 transition-transform duration-200 group-data-popup-open/card:rotate-90"
+          />
+        </div>
+        <div className="flex items-center gap-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
+            <div className="flex h-10 items-center">
+              {spendLoading ? (
+                <Skeleton className="h-8 w-32 rounded-lg bg-sk-strong" />
+              ) : (
+                <span className="min-w-0 truncate text-3xl leading-10 font-semibold tracking-[-0.4px] tabular-nums">
+                  {formatQuota(spend, config)}
+                </span>
+              )}
+            </div>
+            <div className="flex min-h-5 items-center text-sm text-muted-foreground tabular-nums">
+              {spendLoading || ranking.isPending ? (
+                <Skeleton className="h-4 w-24 rounded-md bg-sk-soft" />
+              ) : (
+                <span className="min-w-0 truncate">
+                  {caption ?? "点击查看前十名"}
+                </span>
+              )}
+            </div>
           </div>
-        ) : ranking.isError ? (
-          <Empty>
-            <EmptyHeader>
-              <EmptyTitle>排行榜加载失败</EmptyTitle>
-              <EmptyDescription>{errorMessage(ranking.error)}</EmptyDescription>
-            </EmptyHeader>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={ranking.isFetching}
-              onClick={() => void ranking.refetch()}
-            >
-              重试
-            </Button>
-          </Empty>
-        ) : data && data.entries.length ? (
-          // One grid for the whole list; each row is a subgrid, so rank,
-          // avatar, name, badge and amount sit in the same columns on every
-          // row regardless of name length or badge width.
-          <ol className="grid grid-cols-[1.5rem_auto_minmax(0,max-content)_auto_minmax(max-content,1fr)] gap-x-3 gap-y-0.5">
-            {data.entries.map((entry) => {
-              const tier = tierOf(entry.vip_level);
-              return (
-                <li
+          {/* Top 3, first on top; the card-coloured rim separates them. */}
+          {data && data.entries.length > 0 && (
+            <span aria-hidden="true" className="flex shrink-0 items-center">
+              {data.entries.slice(0, 3).map((entry, index) => (
+                <span
                   key={entry.rank}
-                  className="col-span-full grid h-11 grid-cols-subgrid items-center rounded-lg px-2 odd:bg-row-alt"
+                  className="relative -ml-2.5 rounded-full bg-card p-0.5 first:ml-0"
+                  style={{ zIndex: 3 - index }}
                 >
-                  <span
-                    className={cn(
-                      "flex size-6 items-center justify-center rounded-full text-xs font-semibold tabular-nums",
-                      MEDALS[entry.rank] ?? "text-muted-foreground",
-                    )}
-                    aria-label={`第 ${entry.rank} 名`}
-                  >
-                    {entry.rank}
-                  </span>
-                  <AvatarFrame level={entry.vip_level} size="sm">
-                    {/* The server sends the resolved look, so the ID is unused. */}
-                    <PebbleAvatar
-                      id={0}
-                      pebble={entry.pebble}
-                      className="size-7"
-                    />
-                  </AvatarFrame>
-                  {/* Monospaced so every masked name is the same width. */}
-                  <span className="min-w-0 truncate font-mono text-[13px] font-medium">
-                    {entry.username_initial}
-                    <span
-                      className="text-muted-foreground"
-                      aria-label="（部分隐藏）"
-                    >
-                      ***
-                    </span>
-                    {entry.username_final}
-                  </span>
-                  <span className="flex">
-                    {tier && (
-                      <VipBadge tier={tier} short className="tabular-nums" />
-                    )}
-                  </span>
-                  <span className="text-right font-medium tabular-nums">
-                    {formatAmount(data, entry.amount)}
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
-        ) : (
-          <Empty>
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <TrophyIcon />
-              </EmptyMedia>
-              <EmptyTitle>本月暂无消费记录</EmptyTitle>
-              <EmptyDescription>产生消费后会在这里上榜。</EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        )}
-      </CardContent>
-    </Card>
-  );
+                  <RankAvatar entry={entry} className="size-9" />
+                </span>
+              ))}
+            </span>
+          )}
+        </div>
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        sideOffset={8}
+        // Always drop down from the card, even when that means scrolling.
+        collisionAvoidance={{ side: "none" }}
+        className="w-[min(380px,calc(100vw-2rem))] gap-2 p-3"
+      >
+        <PopoverTitle className="px-2 pt-1 text-sm text-muted-foreground">
+          {month}消费前十
+        </PopoverTitle>
+        <RankingBody ranking={ranking} />
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+/** The top 10 list with its loading, error and empty states. */
+function RankingBody({ ranking }: { ranking: UseQueryResult<MonthlyRanking> }) {
+  const data = ranking.data
+  const { tiers } = useVipConfig()
+  // No badge for custom groups (null) or a level the site does not define.
+  const tierOf = (level: number | null | undefined) =>
+    level == null ? undefined : tiers.find((tier) => tier.level === level)
+
+  if (ranking.isPending) {
+    return (
+      <div className="flex flex-col gap-2">
+        {Array.from({ length: 6 }, (_, index) => (
+          <Skeleton key={index} className="h-10 w-full" />
+        ))}
+      </div>
+    )
+  }
+  if (ranking.isError) {
+    return (
+      <Empty>
+        <EmptyHeader>
+          <EmptyTitle>排行榜加载失败</EmptyTitle>
+          <EmptyDescription>{errorMessage(ranking.error)}</EmptyDescription>
+        </EmptyHeader>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={ranking.isFetching}
+          onClick={() => void ranking.refetch()}
+        >
+          重试
+        </Button>
+      </Empty>
+    )
+  }
+  if (!data || !data.entries.length) {
+    return (
+      <Empty>
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <TrophyIcon />
+          </EmptyMedia>
+          <EmptyTitle>本月暂无消费记录</EmptyTitle>
+          <EmptyDescription>产生消费后会在这里上榜。</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    )
+  }
+  return (
+    // One grid for the whole list; each row is a subgrid, so rank,
+    // avatar, name, badge and amount sit in the same columns on every
+    // row regardless of name length or badge width.
+    <ol className="grid grid-cols-[1.5rem_auto_minmax(0,max-content)_auto_minmax(max-content,1fr)] gap-x-3 gap-y-0.5">
+      {data.entries.map((entry) => {
+        const tier = tierOf(entry.vip_level)
+        return (
+          <li
+            key={entry.rank}
+            className="col-span-full grid h-11 grid-cols-subgrid items-center rounded-lg px-2 odd:bg-row-alt"
+          >
+            <span
+              className={cn(
+                "flex size-6 items-center justify-center rounded-full text-xs font-semibold tabular-nums",
+                MEDALS[entry.rank] ?? "text-muted-foreground"
+              )}
+              aria-label={`第 ${entry.rank} 名`}
+            >
+              {entry.rank}
+            </span>
+            <RankAvatar entry={entry} className="size-7" />
+            {/* Monospaced so every masked name is the same width. */}
+            <span className="min-w-0 truncate font-mono text-[13px] font-medium">
+              {entry.username_initial}
+              <span className="text-muted-foreground" aria-label="（部分隐藏）">
+                ***
+              </span>
+              {entry.username_final}
+            </span>
+            <span className="flex">
+              {tier && <VipBadge tier={tier} short className="tabular-nums" />}
+            </span>
+            <span className="text-right font-medium tabular-nums">
+              {formatAmount(data, entry.amount)}
+            </span>
+          </li>
+        )
+      })}
+    </ol>
+  )
 }

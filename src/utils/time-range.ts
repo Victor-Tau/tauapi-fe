@@ -56,6 +56,16 @@ export function resolvePreset(preset: TimePreset, now = new Date()): DateRange {
   }
 }
 
+/**
+ * This calendar month in Beijing time (UTC+8, no DST) up to now: the month
+ * the server's consumption ranking covers, whatever the browser's timezone.
+ */
+export function beijingMonthRange(now = new Date()): DateRange {
+  const beijing = new Date(now.getTime() + 8 * 3_600_000)
+  const start = Date.UTC(beijing.getUTCFullYear(), beijing.getUTCMonth(), 1) - 8 * 3_600_000
+  return { start_timestamp: start / 1000, end_timestamp: toSeconds(now) }
+}
+
 /** Bounds of a range, or null when custom dates are invalid. */
 export function resolveRange(range: TimeRange, now = new Date()): DateRange | null {
   return range.kind === 'preset' ? resolvePreset(range.preset, now) : localDateBounds(range.start, range.end, now)

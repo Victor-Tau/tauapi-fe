@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  beijingMonthRange,
   exceedsMaxRange,
   minuteAnchor,
   resolvePreset,
@@ -134,5 +135,23 @@ describe("time range URL form", () => {
     expect(timeRangeFromParam("2026-02-30~2026-03-01")).toBeNull()
     expect(timeRangeFromParam("2026-12-05~2026-12-01")).toBeNull()
     expect(timeRangeFromParam("2026-12-01")).toBeNull()
+  })
+})
+
+describe("beijingMonthRange", () => {
+  it("starts at 00:00 on the 1st in Beijing, whatever the browser zone", () => {
+    const now = at("2026-12-13T08:00:00Z")
+    expect(beijingMonthRange(now)).toEqual({
+      start_timestamp: Date.parse("2026-11-30T16:00:00Z") / 1000,
+      end_timestamp: Date.parse("2026-12-13T08:00:00Z") / 1000,
+    })
+  })
+
+  it("is already the next month in Beijing before UTC midnight", () => {
+    // 2026-12-31 17:00 UTC is 2027-01-01 01:00 in Beijing.
+    const now = at("2026-12-31T17:00:00Z")
+    expect(beijingMonthRange(now).start_timestamp).toBe(
+      Date.parse("2026-12-31T16:00:00Z") / 1000
+    )
   })
 })

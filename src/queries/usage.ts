@@ -4,6 +4,7 @@ import type { UsageLogFilters } from "@/api/schemas/usage"
 import {
   getMonthlyRanking,
   getOwnDailyTokens,
+  getOwnLongRangeTotals,
   getOwnRangeTotals,
   getOwnTokenTrend,
   getOwnUsageStat,
@@ -55,6 +56,14 @@ export const usageQueries = {
     queryOptions({
       queryKey: [...USAGE, "range-totals", range] as const,
       queryFn: ({ signal }) => getOwnRangeTotals(range, signal),
+      placeholderData: keepPreviousData,
+    }),
+  /** Totals of a range longer than the site's limit (this month's spend). */
+  longRangeTotals: (range: DateRange, maxRangeDays: number | undefined) =>
+    queryOptions({
+      queryKey: [...USAGE, "long-range-totals", range, maxRangeDays] as const,
+      queryFn: ({ signal }) =>
+        getOwnLongRangeTotals(range, maxRangeDays, signal),
       placeholderData: keepPreviousData,
     }),
   /**

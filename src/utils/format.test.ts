@@ -11,6 +11,7 @@ import {
   formatSeconds,
   formatTokens,
   formatUnitPrice,
+  quotaAmount,
   quotaDisplay,
   quotaToUsd,
 } from "./format"
@@ -106,5 +107,23 @@ describe("durations", () => {
     expect(formatMs(2_960)).toBe("2.960 s")
     expect(formatSeconds(95)).toBe("95 s")
     expect(formatSeconds(141)).toBe("2.35 min")
+  })
+})
+
+describe("quotaAmount", () => {
+  it("returns the unformatted amount in the display currency", () => {
+    expect(
+      quotaAmount(
+        1_000_000,
+        site({ quota_display_type: "CNY", usd_exchange_rate: 7.3 })
+      )
+    ).toEqual({ amount: 14.6, unit: "CNY" })
+    expect(quotaAmount(1_234, site({ quota_display_type: "TOKENS" }))).toEqual({
+      amount: 1_234,
+      unit: "quota",
+    })
+    expect(quotaAmount(undefined, site({ quota_display_type: "USD" }))).toEqual(
+      { amount: null, unit: "USD" }
+    )
   })
 })

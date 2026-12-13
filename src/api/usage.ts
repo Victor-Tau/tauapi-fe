@@ -175,6 +175,24 @@ export async function getOwnRangeTotals(range: DateRange, signal?: AbortSignal):
   }), { requests: 0, quota: 0, tokens: 0 })
 }
 
+/**
+ * Totals of a range that may exceed `log_max_range_days` (e.g. this month):
+ * summed over consecutive windows of at most that many days.
+ */
+export async function getOwnLongRangeTotals(range: DateRange, maxRangeDays: number | undefined, signal?: AbortSignal): Promise<RangeTotals> {
+  const span = (maxRangeDays && maxRangeDays > 0 ? Math.floor(maxRangeDays) : 30) * 86_400
+  const windows: DateRange[] = []
+  for (let start = range.start_timestamp; start <= range.end_timestamp; start += span) {
+    windows.push({ start_timestamp: start, end_timestamp: Math.min(start + span - 1, range.end_timestamp) })
+  }
+  const parts = await Promise.all(windows.map((window) => getOwnRangeTotals(window, signal)))
+  return parts.reduce<RangeTotals>((totals, part) => ({
+    requests: totals.requests + part.requests,
+    quota: totals.quota + part.quota,
+    tokens: totals.tokens + part.tokens,
+  }), { requests: 0, quota: 0, tokens: 0 })
+}
+
 /** This month's top 10 spenders (Beijing time); needs a login session. */
 export async function getMonthlyRanking(signal?: AbortSignal) {
   return parseData(monthlyRankingSchema, await apiClient.request('/api/data/users/monthly-ranking', { signal }), '消费排行榜')

@@ -48,8 +48,8 @@ export interface QuotaDisplay {
   unit: string
 }
 
-/** Conversion is based only on confirmed status settings; never use recharge price. */
-export function quotaDisplay(raw: number | null | undefined, config?: SiteStatus): QuotaDisplay {
+/** Raw quota in the site's display currency, unformatted; null when not a number. */
+export function quotaAmount(raw: number | null | undefined, config?: SiteStatus): { amount: number | null; unit: string } {
   let unit = 'quota'
   let divisor = 1
   let rate = 1
@@ -70,10 +70,16 @@ export function quotaDisplay(raw: number | null | undefined, config?: SiteStatus
       case 'TOKENS': unit = 'quota'; break
     }
   }
-  if (raw == null || !Number.isFinite(raw)) return { value: '—', unit }
-  const value = raw / divisor * rate
+  if (raw == null || !Number.isFinite(raw)) return { amount: null, unit }
+  return { amount: raw / divisor * rate, unit }
+}
+
+/** Conversion is based only on confirmed status settings; never use recharge price. */
+export function quotaDisplay(raw: number | null | undefined, config?: SiteStatus): QuotaDisplay {
+  const { amount, unit } = quotaAmount(raw, config)
+  if (amount == null) return { value: '—', unit }
   // Raw quota is an integer amount; currencies always carry 3 decimals.
-  return { value: unit === 'quota' ? formatNumber(value) : formatDecimal(value), unit }
+  return { value: unit === 'quota' ? formatNumber(amount) : formatDecimal(amount), unit }
 }
 
 export function formatQuota(raw: number | null | undefined, config?: SiteStatus): string {
