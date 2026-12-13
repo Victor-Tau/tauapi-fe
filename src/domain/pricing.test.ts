@@ -219,6 +219,15 @@ describe("display text", () => {
         value: "priority",
         multiplier: 2,
       })
+    ).toBe("Priority")
+    expect(
+      requestRuleText({
+        source: "param",
+        key: "service_tier",
+        op: "==",
+        value: "fast",
+        multiplier: 2,
+      })
     ).toBe("Fast")
     expect(
       requestRuleText({

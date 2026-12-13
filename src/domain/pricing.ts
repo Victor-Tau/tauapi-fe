@@ -254,11 +254,11 @@ export function modelPricing(model: PricingModel, config?: SiteStatus): ModelPri
   return { kind: 'tokens', tiers: [{ prices }], rules: [] }
 }
 
-/** Human label for a request rule's condition, e.g. "Fast". */
+/** Human label for a request rule's condition: a service_tier value capitalised, e.g. "fast" → "Fast". */
 export function requestRuleText(rule: RequestRule): string {
   const value = String(rule.value)
-  if (rule.source === 'param' && rule.key === 'service_tier' && rule.op === '==' && value === 'priority') {
-    return 'Fast'
+  if (rule.source === 'param' && rule.key === 'service_tier' && rule.op === '==' && value) {
+    return value.charAt(0).toUpperCase() + value.slice(1)
   }
   const subject = rule.source === 'param' ? `请求参数 ${rule.key}` : `请求头 ${rule.key}`
   const verb = rule.op === 'has' ? '包含' : rule.op === '!=' ? '≠' : '='
