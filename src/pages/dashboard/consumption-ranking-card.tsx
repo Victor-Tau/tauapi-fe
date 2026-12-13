@@ -26,13 +26,17 @@ import { useVipConfig } from "@/hooks/use-vip-config"
 import { cn } from "@/lib/utils"
 import { VipBadge } from "@/pages/profile/vip-badges"
 import { usageQueries } from "@/queries/usage"
-import { formatQuota, formatTokens, quotaAmount } from "@/utils/format"
+import { YUAN, formatQuota, formatTokens, quotaAmount } from "@/utils/format"
 
-/** Medal colours for the top 3 (the gold / silver / bronze of the VIP frames). */
-const MEDALS: Record<number, string> = {
-  1: "bg-[#fde68a] text-[#8a5a0b]",
-  2: "bg-[#e2e8f0] text-[#475569]",
-  3: "bg-[#f3c9a8] text-[#7c3f1d]",
+/**
+ * Gold / silver / bronze for the top 3: the rank disc in the list and the
+ * medal ring round the card's avatars share one colour each. Deliberately
+ * not the VIP frames, which mark the account's level rather than its rank.
+ */
+const MEDALS: Record<number, { disc: string; ring: string }> = {
+  1: { disc: "bg-[#fde68a] text-[#8a5a0b]", ring: "border-[#fde68a]" },
+  2: { disc: "bg-[#e2e8f0] text-[#475569]", ring: "border-[#e2e8f0]" },
+  3: { disc: "bg-[#f3c9a8] text-[#7c3f1d]", ring: "border-[#f3c9a8]" },
 }
 
 /** The ranking's calendar month ("12月"): the server's, else Beijing time now. */
@@ -45,21 +49,17 @@ function monthLabel(month: string | undefined): string {
   }).format(new Date())
 }
 
-/** Adds thousands separators to the server's fixed-point amount ("12345.60"). */
-function groupDigits(amount: string): string {
-  const [whole, fraction] = amount.split(".")
-  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")
-  return fraction === undefined ? grouped : `${grouped}.${fraction}`
-}
-
 function formatAmount(data: MonthlyRanking, amount: string): string {
   if (data.currency === "TOKENS") return formatTokens(Number(amount))
-  return `${data.currency_symbol}${groupDigits(amount)}`
+  // The server's fixed-point text is shown as is (no thousands separators).
+  const symbol = data.currency_symbol === "¥" ? YUAN : data.currency_symbol
+  return `${symbol}${amount}`
 }
 
 /**
- * Where the user's own spend sits against the top 10: "本月第 3 名", the gap
- * to 10th place, or null when the two amounts are not in the same currency.
+ * Where the user's own spend sits against the top 10: "本月第 3 名", a nudge
+ * when unranked (no spend, or below 10th place), or null when the two
+ * amounts are not in the same currency.
  * The ranking and the user's total come from different server aggregates,
  * so this is a comparison of amounts, not a lookup of the user's row.
  */
@@ -68,7 +68,8 @@ function standing(
   quota: number,
   config: SiteStatus | undefined
 ): string | null {
-  if (quota <= 0) return "本月有消费即可上榜"
+  const unranked = "你还没有上榜哦"
+  if (quota <= 0) return unranked
   const { amount, unit } = quotaAmount(quota, config)
   const sameUnit =
     data.currency === "TOKENS"
@@ -83,8 +84,7 @@ function standing(
   if (amounts.length < 10 || ahead < amounts.length) {
     return `本月第 ${ahead + 1} 名`
   }
-  const gap = amounts[amounts.length - 1] - mine + 0.01
-  return `距上榜还差 ${formatAmount(data, gap.toFixed(2))}`
+  return unranked
 }
 
 function RankAvatar({
@@ -178,7 +178,19 @@ export function MonthlySpendCard({
                   className="relative -ml-2.5 rounded-full bg-card p-0.5 first:ml-0"
                   style={{ zIndex: 3 - index }}
                 >
-                  <RankAvatar entry={entry} className="size-9" />
+                  {/* Medal ring by rank, not the VIP frame. */}
+                  <span
+                    className={cn(
+                      "flex rounded-full border-[3px]",
+                      MEDALS[entry.rank]?.ring ?? "border-transparent"
+                    )}
+                  >
+                    <PebbleAvatar
+                      id={0}
+                      pebble={entry.pebble}
+                      className="size-8"
+                    />
+                  </span>
                 </span>
               ))}
             </span>
@@ -264,7 +276,7 @@ function RankingBody({ ranking }: { ranking: UseQueryResult<MonthlyRanking> }) {
             <span
               className={cn(
                 "flex size-6 items-center justify-center rounded-full text-xs font-semibold tabular-nums",
-                MEDALS[entry.rank] ?? "text-muted-foreground"
+                MEDALS[entry.rank]?.disc ?? "text-muted-foreground"
               )}
               aria-label={`第 ${entry.rank} 名`}
             >

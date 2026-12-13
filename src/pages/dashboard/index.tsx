@@ -182,7 +182,7 @@ export default function DashboardPage() {
           {
             key: "balance",
             icon: WalletIcon,
-            label: "当前可用余额",
+            label: "可用余额",
             value: formatQuota(self.data?.quota, config),
             loading: self.isPending,
             caption: () => (
@@ -275,7 +275,7 @@ export default function DashboardPage() {
             <CardDescription>
               {caption}
               {trend.data?.complete === false &&
-                "（记录过多，仅统计了最近 30,000 条）"}
+                "（记录过多，仅统计了最近 30000 条）"}
             </CardDescription>
             <CardAction>
               <ToggleGroup
