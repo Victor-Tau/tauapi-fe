@@ -62,19 +62,16 @@ const PERIODS = {
     label: "今天",
     preset: "today",
     unit: "hour",
-    caption: "今日按小时汇总",
   },
   "7d": {
     label: "7 天",
     preset: "7d",
     unit: "day",
-    caption: "近 7 天按日汇总",
   },
   "30d": {
     label: "30 天",
     preset: "30d",
     unit: "day",
-    caption: "近 30 天按日汇总",
   },
 } as const satisfies Record<
   string,
@@ -82,7 +79,6 @@ const PERIODS = {
     label: string
     preset: "today" | "7d" | "30d"
     unit: TrendUnit
-    caption: string
   }
 >
 
@@ -112,7 +108,7 @@ export default function DashboardPage() {
     })
   }
 
-  const { unit, caption } = PERIODS[period]
+  const { unit } = PERIODS[period]
   const trend = useQuery(usageQueries.trend(range, unit))
 
   const config = site.data
@@ -271,12 +267,14 @@ export default function DashboardPage() {
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <Card className="min-w-0 xl:col-span-2">
           <CardHeader>
-            <CardTitle>用量趋势</CardTitle>
-            <CardDescription>
-              {caption}
-              {trend.data?.complete === false &&
-                "（记录过多，仅统计了最近 30000 条）"}
-            </CardDescription>
+            {/* As tall as the period toggle beside it, so the two line up. */}
+            <CardTitle className="flex min-h-9 items-center">
+              用量趋势
+            </CardTitle>
+            {/* Only when the server truncated the logs. */}
+            {trend.data?.complete === false && (
+              <CardDescription>记录过多，仅统计了最近 30000 条</CardDescription>
+            )}
             <CardAction>
               <ToggleGroup
                 variant="outline"
