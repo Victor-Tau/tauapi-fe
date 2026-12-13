@@ -25,7 +25,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { PendingLabel } from "@/components/pending-label"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import type { SiteStatus } from "@/api/schemas/site"
-import { formatQuota } from "@/utils/format"
+import { YUAN, formatQuota } from "@/utils/format"
 import { accountTier, rebateText, tierLabel, type VipTier } from "@/domain/vip"
 import { userQueries } from "@/queries/user"
 import { walletQueries } from "@/queries/wallet"
@@ -39,9 +39,13 @@ const OTHER = "other"
 
 /** Money in the Stripe price's currency: HKD shows as "HK$11.80". */
 function money(value: number, currency: string) {
-  return new Intl.NumberFormat("zh-CN", { style: "currency", currency }).format(
-    value
-  )
+  return new Intl.NumberFormat("zh-CN", {
+    style: "currency",
+    currency,
+    useGrouping: false,
+  })
+    .format(value)
+    .replace(/^¥/, YUAN)
 }
 
 /** "以港币支付": the Stripe charge currency in words. */
@@ -84,7 +88,7 @@ function stripeRate(config: SiteStatus | undefined, currency: string) {
     return `$1 ≈ ${money(price, currency)}`
   const usdRate = config.usd_exchange_rate
   if (config.quota_display_type === "CNY" && usdRate && usdRate > 0)
-    return `¥1 ≈ ${money(price / usdRate, currency)}`
+    return `${YUAN}1 ≈ ${money(price / usdRate, currency)}`
   return null
 }
 

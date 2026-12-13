@@ -1,14 +1,22 @@
 import type { SiteStatus } from '@/api/schemas/site'
 
+/**
+ * The yuan sign with a narrow no-break space before the figure ("¥ 12.300"):
+ * a little air, and the sign never wraps away from its number. Numbers carry
+ * no thousands separators anywhere (useGrouping: false).
+ */
+export const YUAN = '¥\u202F'
+
 /** Every displayed number keeps exactly 3 decimal places. */
 export const DECIMALS = 3
 const SMALLEST = 10 ** -DECIMALS
 
 const fixed = new Intl.NumberFormat('en-US', {
+  useGrouping: false,
   minimumFractionDigits: DECIMALS,
   maximumFractionDigits: DECIMALS,
 })
-const whole = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
+const whole = new Intl.NumberFormat('en-US', { useGrouping: false, maximumFractionDigits: 0 })
 
 /** Fixed 3 decimals; non-zero magnitudes below 0.001 read "<0.001" instead of "0.000". */
 export function formatDecimal(value: number | null | undefined): string {
@@ -24,7 +32,7 @@ export function formatNumber(value: number | null | undefined): string {
 }
 
 /** Token figures keep 2 decimals (other numbers keep 3). */
-const tokenFixed = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const tokenFixed = new Intl.NumberFormat('en-US', { useGrouping: false, minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 /**
  * Token amounts and rates, 2 decimals: from 1000 on in K (66,538 → 66.54K),
@@ -32,7 +40,7 @@ const tokenFixed = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, ma
  * (5,842,440,000 → 5.84B).
  */
 /** Cache figures are secondary and keep 1 decimal. */
-const tokenFixed1 = new Intl.NumberFormat('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+const tokenFixed1 = new Intl.NumberFormat('en-US', { useGrouping: false, minimumFractionDigits: 1, maximumFractionDigits: 1 })
 
 export function formatTokens(value: number | null | undefined, decimals: 1 | 2 = 2): string {
   if (value == null || !Number.isFinite(value)) return '—'
@@ -86,7 +94,7 @@ export function formatQuota(raw: number | null | undefined, config?: SiteStatus)
   const { value, unit } = quotaDisplay(raw, config)
   if (value === '—') return value
   if (unit === 'USD') return `$${value}`
-  if (unit === 'CNY') return `¥${value}`
+  if (unit === 'CNY') return `${YUAN}${value}`
   if (unit === 'quota') return `${value} quota`
   return `${unit} ${value}`
 }
@@ -107,7 +115,7 @@ export function formatMs(ms: number | null | undefined): string {
 }
 
 /** Fixed two decimals for minute durations. */
-const minutesFixed = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const minutesFixed = new Intl.NumberFormat('en-US', { useGrouping: false, minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 /** Durations in seconds: "95 s" up to two minutes, "2.35 min" beyond. */
 export function formatSeconds(seconds: number | null | undefined): string {
@@ -122,7 +130,7 @@ export function formatSeconds(seconds: number | null | undefined): string {
 function displayCurrency(config?: SiteStatus): { prefix: string; rate: number } {
   switch (config?.quota_display_type) {
     case 'CNY':
-      if (config.usd_exchange_rate && config.usd_exchange_rate > 0) return { prefix: '¥', rate: config.usd_exchange_rate }
+      if (config.usd_exchange_rate && config.usd_exchange_rate > 0) return { prefix: YUAN, rate: config.usd_exchange_rate }
       break
     case 'CUSTOM':
       if (config.custom_currency_symbol && config.custom_currency_exchange_rate && config.custom_currency_exchange_rate > 0) {
@@ -149,7 +157,7 @@ export function formatMoney(usd: number | null | undefined, config?: SiteStatus,
   const value = usd * rate
   const smallest = 10 ** -maxDigits
   if (value !== 0 && Math.abs(value) < smallest) return `${value < 0 ? '−' : ''}<${prefix}${smallest.toFixed(maxDigits)}`
-  return `${prefix}${new Intl.NumberFormat('en-US', { maximumFractionDigits: maxDigits }).format(value)}`
+  return `${prefix}${new Intl.NumberFormat('en-US', { useGrouping: false, maximumFractionDigits: maxDigits }).format(value)}`
 }
 
 /** A per-million-token price: "$2 / 1M Token". */

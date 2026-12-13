@@ -242,7 +242,7 @@ describe("display text", () => {
           usd_exchange_rate: 7.2,
         })
       )
-    ).toBe("¥18.000")
+    ).toBe("¥\u202F18.000")
     expect(formatUsd(2.5)).toBe("$2.500")
   })
 })

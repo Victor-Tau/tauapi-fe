@@ -53,7 +53,7 @@ export function rebateText(tier: VipTier): string {
   return `${Math.round((1 - tier.ratio) * 1000) / 10}%`
 }
 
-const growthFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
+const growthFormat = new Intl.NumberFormat('en-US', { useGrouping: false, maximumFractionDigits: 2 })
 
 /** A growth value as a plain number (1 top-up unit = 1 point), at most 2 decimals. */
 export function formatGrowth(amount: number | undefined): string {

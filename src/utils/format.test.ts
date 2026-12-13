@@ -30,7 +30,7 @@ describe("numbers", () => {
   })
 
   it("keeps counts whole", () => {
-    expect(formatNumber(1_234_567)).toBe("1,234,567")
+    expect(formatNumber(1_234_567)).toBe("1234567")
     expect(formatNumber(1.5)).toBe("1.500")
   })
 
@@ -53,7 +53,7 @@ describe("quota", () => {
         1_000_000,
         site({ quota_display_type: "CNY", usd_exchange_rate: 7.3 })
       )
-    ).toBe("¥14.600")
+    ).toBe("¥\u202F14.600")
     expect(
       formatQuota(
         1_000_000,
@@ -69,12 +69,12 @@ describe("quota", () => {
   it("shows raw quota when the currency setting is unusable", () => {
     // CNY without an exchange rate, or TOKENS: never a guessed conversion.
     expect(formatQuota(1_000_000, site({ quota_display_type: "CNY" }))).toBe(
-      "1,000,000 quota"
+      "1000000 quota"
     )
     expect(formatQuota(1_000_000, site({ quota_display_type: "TOKENS" }))).toBe(
-      "1,000,000 quota"
+      "1000000 quota"
     )
-    expect(formatQuota(1_000_000)).toBe("1,000,000 quota")
+    expect(formatQuota(1_000_000)).toBe("1000000 quota")
     expect(
       quotaDisplay(undefined, site({ quota_display_type: "USD" }))
     ).toEqual({ value: "—", unit: "USD" })
@@ -96,7 +96,7 @@ describe("money", () => {
         2.5,
         site({ quota_display_type: "CNY", usd_exchange_rate: 7 })
       )
-    ).toBe("¥17.5")
+    ).toBe("¥\u202F17.5")
     expect(formatUnitPrice(2)).toBe("$2 / 1M Token")
   })
 })

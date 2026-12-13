@@ -1,6 +1,6 @@
 import type { PricingCatalog, PricingModel } from '@/api/schemas/pricing'
 import type { SiteStatus } from '@/api/schemas/site'
-import { formatDecimal, formatTokens, quotaDisplay } from '@/utils/format'
+import { YUAN, formatDecimal, formatTokens, quotaDisplay } from '@/utils/format'
 
 /**
  * Price variables of New API billing expressions. Coefficients are real USD
@@ -299,7 +299,7 @@ export function formatUsd(usd: number, config?: SiteStatus): string {
     return `$${formatDecimal(usd)}`
   }
   if (unit === 'USD') return `$${value}`
-  if (unit === 'CNY') return `¥${value}`
+  if (unit === 'CNY') return `${YUAN}${value}`
   return `${unit} ${value}`
 }
 
