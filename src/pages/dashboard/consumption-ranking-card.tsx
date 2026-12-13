@@ -58,9 +58,12 @@ function formatAmount(data: MonthlyRanking, amount: string): string {
   return `${symbol}${amount}`
 }
 
+/** The user's place: a rank among the top 10, or not on the list. */
+type Standing = { rank: number } | "unranked"
+
 /**
- * Where the user's own spend sits against the top 10: "本月第 3 名", a nudge
- * when unranked (no spend, or below 10th place), or null when the two
+ * Where the user's own spend sits against the top 10: a rank ("本月第 3
+ * 名"), unranked (no spend, or below 10th place), or null when the two
  * amounts are not in the same currency.
  * The ranking and the user's total come from different server aggregates,
  * so this is a comparison of amounts, not a lookup of the user's row.
@@ -69,9 +72,8 @@ function standing(
   data: MonthlyRanking,
   quota: number,
   config: SiteStatus | undefined
-): string | null {
-  const unranked = "你还没有上榜哦"
-  if (quota <= 0) return unranked
+): Standing | null {
+  if (quota <= 0) return "unranked"
   const { amount, unit } = quotaAmount(quota, config)
   const sameUnit =
     data.currency === "TOKENS"
@@ -84,9 +86,9 @@ function standing(
   const amounts = data.entries.map((entry) => Number(entry.amount))
   const ahead = amounts.filter((value) => value > mine).length
   if (amounts.length < 10 || ahead < amounts.length) {
-    return `本月第 ${ahead + 1} 名`
+    return { rank: ahead + 1 }
   }
-  return unranked
+  return "unranked"
 }
 
 function RankAvatar({
@@ -107,7 +109,7 @@ function RankAvatar({
 /**
  * This month's spend (dashboard KPI row): the user's own total, where it
  * stands, and the top 3 avatars. Clicking drops down the top 10; clicking
- * the figure (or any amount in the list) hides it instead.
+ * the figure or the rank (or any amount in the list) hides it instead.
  */
 export function MonthlySpendCard({
   spend,
@@ -121,7 +123,7 @@ export function MonthlySpendCard({
   spend: number | undefined
   spendLoading: boolean
   config: SiteStatus | undefined
-  /** The dashboard's masked figures: "monthSpend" and "ranking" here. */
+  /** The dashboard's masked figures: "monthSpend", "monthRank", "ranking". */
   hidden: ReadonlySet<string>
   onToggleHidden: (key: string) => void
   className?: string
@@ -129,7 +131,7 @@ export function MonthlySpendCard({
   const ranking = useQuery(usageQueries.monthlyRanking())
   const data = ranking.data
   const month = monthLabel(data?.month)
-  const caption =
+  const place =
     data && spend !== undefined ? standing(data, spend, config) : null
 
   return (
@@ -181,8 +183,27 @@ export function MonthlySpendCard({
               {spendLoading || ranking.isPending ? (
                 <Skeleton className="h-4 w-24 rounded-md bg-sk-soft" />
               ) : (
-                <span className="min-w-0 truncate">
-                  {caption ?? "点击查看前十名"}
+                // Spans the row so the rank's click target is not clipped.
+                <span className="min-w-0 flex-1 truncate">
+                  {place === null ? (
+                    "点击查看前十名"
+                  ) : place === "unranked" ? (
+                    "你还没有上榜哦"
+                  ) : (
+                    <>
+                      本月第{" "}
+                      <MaskToggle
+                        variant="caption"
+                        label="本月排名"
+                        hidden={hidden.has("monthRank")}
+                        onToggle={() => onToggleHidden("monthRank")}
+                        isolate
+                      >
+                        {place.rank}
+                      </MaskToggle>{" "}
+                      名
+                    </>
+                  )}
                 </span>
               )}
             </div>
@@ -327,9 +348,10 @@ function RankingBody({
             <span className="flex">
               {tier && <VipBadge tier={tier} short className="tabular-nums" />}
             </span>
-            <span className="text-right font-medium tabular-nums">
+            {/* The whole cell is the click target. */}
+            <span className="flex self-stretch font-medium tabular-nums">
               <MaskToggle
-                variant="inline"
+                variant="cell"
                 label={`第 ${entry.rank} 名消费`}
                 hidden={amountsHidden}
                 onToggle={onToggleAmounts}

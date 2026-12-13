@@ -1,14 +1,29 @@
+import { useState } from "react"
 import type { KeyboardEvent, MouseEvent, ReactNode } from "react"
 
 import { cn } from "@/lib/utils"
+
+/** The widest figure a card is laid out for (8 digits). */
+const MAX_FIGURE = "99999999"
 
 /**
  * A dashboard figure that hides itself when clicked (e.g. while sharing the
  * screen) and shows again on the next click. Each figure toggles on its own.
  *
- * - `value`: a card's headline figure; truncates within its row.
+ * - `value`: a card's headline figure. The target is the full 40px row and
+ *   at least as wide as the largest figure a card shows, 8 digits
+ *   ("99999999", measured by an invisible copy in the figure's own font), so
+ *   it does not shrink to a short figure or jump when the mask replaces it.
  * - `caption`: a figure inside a caption sentence (e.g. "累计消费 ¥12.00").
- * - `inline`: a figure in running text (e.g. the ranking's amounts).
+ *   Text may follow it ("累计 12 次请求"), so the 8-digit target is a
+ *   transparent overlay that leaves the sentence's layout alone. Its row
+ *   must not clip it (the caption box spans the row).
+ * - `cell`: a figure filling a table cell (the ranking's amounts): the whole
+ *   cell is the target, figure right-aligned.
+ *
+ * Motion follows styles/motion.css: the swap is the shared in-place change
+ * (`swap-value`, played only on a toggle, not when the figure first loads)
+ * and the press is the shared spring (`press`).
  *
  * `isolate` keeps the click (and Enter / Space) from reaching an enclosing
  * clickable element, such as the monthly spend card that opens the ranking.
@@ -26,13 +41,17 @@ export function MaskToggle({
   onToggle: () => void
   /** What the figure is, for screen readers (e.g. "今日消费"). */
   label: string
-  variant: "value" | "caption" | "inline"
+  variant: "value" | "caption" | "cell"
   isolate?: boolean
   className?: string
   children: ReactNode
 }) {
+  // Only a toggle animates; a figure arriving with its data does not.
+  const [toggled, setToggled] = useState(false)
+
   function handleClick(event: MouseEvent) {
     if (isolate) event.stopPropagation()
+    setToggled(true)
     onToggle()
   }
   function stopKey(event: KeyboardEvent) {
@@ -45,13 +64,14 @@ export function MaskToggle({
     <button
       type="button"
       className={cn(
-        "cursor-pointer rounded-sm text-left outline-none",
+        "press cursor-pointer rounded-md outline-none",
         "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-        // Overflow hidden moves an inline-block's baseline to its bottom
-        // edge, so the truncating headline is top-aligned in its 40px line.
-        variant === "value" && "max-w-full truncate align-top",
-        variant === "caption" && "hover:text-foreground",
-        variant === "inline" && "hover:opacity-70",
+        variant === "value" &&
+          "inline-grid h-10 max-w-full items-center text-left align-top [--press-scale:0.97]",
+        variant === "caption" &&
+          "relative inline-block transition-colors [--press-scale:0.94] hover:text-foreground",
+        variant === "cell" &&
+          "flex h-full w-full items-center justify-end text-right [--press-scale:0.96] hover:opacity-70",
         className
       )}
       aria-label={hidden ? `${label}（已隐藏，点击显示）` : undefined}
@@ -61,15 +81,41 @@ export function MaskToggle({
       onKeyDown={stopKey}
       onKeyUp={stopKey}
     >
-      {hidden ? (
-        variant === "caption" ? (
-          <CaptionMask />
-        ) : (
-          <MaskedValue short={variant === "inline"} />
-        )
-      ) : (
-        children
+      {/* The 8-digit sizer: in flow (same grid cell) for a headline, a
+          transparent overlay inside a caption. Not `invisible` there:
+          hidden boxes do not take clicks. */}
+      {variant === "value" && (
+        <span aria-hidden="true" className="invisible col-start-1 row-start-1">
+          {MAX_FIGURE}
+        </span>
       )}
+      {variant === "caption" && (
+        <span
+          aria-hidden="true"
+          className="absolute inset-y-0 left-0 min-w-full text-transparent select-none"
+        >
+          {MAX_FIGURE}
+        </span>
+      )}
+      {/* Re-keyed on every toggle so the swap plays. */}
+      <span
+        key={hidden ? "mask" : "figure"}
+        className={cn(
+          "inline-block",
+          toggled && "swap-value",
+          variant === "value" && "col-start-1 row-start-1 min-w-0 truncate"
+        )}
+      >
+        {hidden ? (
+          variant === "caption" ? (
+            <CaptionMask />
+          ) : (
+            <MaskedValue short={variant === "cell"} />
+          )
+        ) : (
+          children
+        )}
+      </span>
     </button>
   )
 }

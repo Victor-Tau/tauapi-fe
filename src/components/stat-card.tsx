@@ -92,7 +92,9 @@ export function SummaryStatCard({
         {captionLoading ? (
           <Skeleton className="h-4 w-24 rounded-md bg-sk-soft" />
         ) : (
-          <span className="min-w-0 truncate">{caption}</span>
+          // Spans the row, so a click target overlaid past the caption's
+          // figure (dashboard MaskToggle) is not clipped by the truncation.
+          <span className="min-w-0 flex-1 truncate">{caption}</span>
         )}
       </div>
     </Card>
