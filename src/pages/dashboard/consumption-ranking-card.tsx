@@ -28,6 +28,8 @@ import { VipBadge } from "@/pages/profile/vip-badges"
 import { usageQueries } from "@/queries/usage"
 import { YUAN, formatQuota, formatTokens, quotaAmount } from "@/utils/format"
 
+import { MaskToggle } from "./mask-toggle"
+
 /**
  * Gold / silver / bronze for the top 3: the rank disc in the list and the
  * medal ring round the card's avatars share one colour each. Deliberately
@@ -104,18 +106,24 @@ function RankAvatar({
 
 /**
  * This month's spend (dashboard KPI row): the user's own total, where it
- * stands, and the top 3 avatars. Clicking drops down the top 10.
+ * stands, and the top 3 avatars. Clicking drops down the top 10; clicking
+ * the figure (or any amount in the list) hides it instead.
  */
 export function MonthlySpendCard({
   spend,
   spendLoading,
   config,
+  hidden,
+  onToggleHidden,
   className,
 }: {
   /** Raw quota spent this Beijing month. */
   spend: number | undefined
   spendLoading: boolean
   config: SiteStatus | undefined
+  /** The dashboard's masked figures: "monthSpend" and "ranking" here. */
+  hidden: ReadonlySet<string>
+  onToggleHidden: (key: string) => void
   className?: string
 }) {
   const ranking = useQuery(usageQueries.monthlyRanking())
@@ -155,7 +163,17 @@ export function MonthlySpendCard({
                 <Skeleton className="h-8 w-32 rounded-lg bg-sk-strong" />
               ) : (
                 <span className="min-w-0 truncate text-3xl leading-10 font-semibold tracking-[-0.4px] tabular-nums">
-                  {formatQuota(spend, config)}
+                  {/* Isolated: a click on the figure hides it rather than
+                      opening the ranking. */}
+                  <MaskToggle
+                    variant="value"
+                    label={`${month}消费`}
+                    hidden={hidden.has("monthSpend")}
+                    onToggle={() => onToggleHidden("monthSpend")}
+                    isolate
+                  >
+                    {formatQuota(spend, config)}
+                  </MaskToggle>
                 </span>
               )}
             </div>
@@ -207,14 +225,29 @@ export function MonthlySpendCard({
         <PopoverTitle className="px-2 pt-1 text-sm text-muted-foreground">
           {month}消费前十
         </PopoverTitle>
-        <RankingBody ranking={ranking} />
+        <RankingBody
+          ranking={ranking}
+          amountsHidden={hidden.has("ranking")}
+          onToggleAmounts={() => onToggleHidden("ranking")}
+        />
       </PopoverContent>
     </Popover>
   )
 }
 
-/** The top 10 list with its loading, error and empty states. */
-function RankingBody({ ranking }: { ranking: UseQueryResult<MonthlyRanking> }) {
+/**
+ * The top 10 list with its loading, error and empty states. Clicking any
+ * amount hides (or shows) the whole amount column.
+ */
+function RankingBody({
+  ranking,
+  amountsHidden,
+  onToggleAmounts,
+}: {
+  ranking: UseQueryResult<MonthlyRanking>
+  amountsHidden: boolean
+  onToggleAmounts: () => void
+}) {
   const data = ranking.data
   const { tiers } = useVipConfig()
   // No badge for custom groups (null) or a level the site does not define.
@@ -295,7 +328,14 @@ function RankingBody({ ranking }: { ranking: UseQueryResult<MonthlyRanking> }) {
               {tier && <VipBadge tier={tier} short className="tabular-nums" />}
             </span>
             <span className="text-right font-medium tabular-nums">
-              {formatAmount(data, entry.amount)}
+              <MaskToggle
+                variant="inline"
+                label={`第 ${entry.rank} 名消费`}
+                hidden={amountsHidden}
+                onToggle={onToggleAmounts}
+              >
+                {formatAmount(data, entry.amount)}
+              </MaskToggle>
             </span>
           </li>
         )

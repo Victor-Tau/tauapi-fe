@@ -2,10 +2,8 @@ import { Fragment, useState } from "react"
 import {
   ActivityIcon,
   ChartColumnIcon,
-  EyeIcon,
   FileCodeIcon,
   FileJsonIcon,
-  EyeOffIcon,
   PlusIcon,
   WalletIcon,
 } from "lucide-react"
@@ -55,6 +53,7 @@ import { userQueries } from "@/queries/user"
 
 import { AnnouncementsCard } from "./announcements-card"
 import { MonthlySpendCard } from "./consumption-ranking-card"
+import { MaskToggle } from "./mask-toggle"
 import { TokenTrendChart, TokenTrendSummary } from "./token-trend-card"
 
 const PERIODS = {
@@ -97,7 +96,8 @@ export default function DashboardPage() {
   // A fixed range per selection: presets end at "now", so it must not be
   // recomputed on every render or every render would be a new query.
   const [range, setRange] = useState(() => resolvePreset("today"))
-  // Figures the user has masked (e.g. while sharing the screen).
+  // Figures the user has masked by clicking them (e.g. while sharing the
+  // screen); each figure has its own key, so they hide one at a time.
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set())
 
   function toggleHidden(key: string) {
@@ -181,7 +181,7 @@ export default function DashboardPage() {
             label: "可用余额",
             value: formatQuota(self.data?.quota, config),
             loading: self.isPending,
-            caption: () => (
+            caption: (
               <Link
                 to="/wallet"
                 className="underline underline-offset-4 hover:text-foreground"
@@ -197,14 +197,17 @@ export default function DashboardPage() {
             label: "今日消费",
             value: today.data ? formatQuota(today.data.quota, config) : "—",
             loading: today.isPending,
-            caption: (masked: boolean) => (
+            caption: (
               <>
                 累计消费{" "}
-                {masked ? (
-                  <CaptionMask />
-                ) : (
-                  formatQuota(self.data?.used_quota, config)
-                )}
+                <MaskToggle
+                  variant="caption"
+                  label="累计消费"
+                  hidden={hidden.has("usedTotal")}
+                  onToggle={() => toggleHidden("usedTotal")}
+                >
+                  {formatQuota(self.data?.used_quota, config)}
+                </MaskToggle>
               </>
             ),
             captionLoading: self.isPending,
@@ -215,49 +218,48 @@ export default function DashboardPage() {
             label: "今日请求",
             value: today.data ? formatNumber(today.data.requests) : "—",
             loading: today.isPending,
-            caption: (masked: boolean) => (
+            caption: (
               <>
                 累计{" "}
-                {masked ? (
-                  <CaptionMask />
-                ) : (
-                  formatNumber(self.data?.request_count)
-                )}{" "}
+                <MaskToggle
+                  variant="caption"
+                  label="累计请求"
+                  hidden={hidden.has("requestsTotal")}
+                  onToggle={() => toggleHidden("requestsTotal")}
+                >
+                  {formatNumber(self.data?.request_count)}
+                </MaskToggle>{" "}
                 次请求
               </>
             ),
             captionLoading: self.isPending,
           },
-        ].map((card) => {
-          const isHidden = hidden.has(card.key)
-          return (
-            <SummaryStatCard
-              key={card.key}
-              icon={card.icon}
-              label={card.label}
-              value={isHidden ? <MaskedValue /> : card.value}
-              caption={card.caption(isHidden)}
-              loading={card.loading}
-              captionLoading={card.captionLoading}
-              action={
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  className="-mr-1.5 text-muted-foreground"
-                  aria-label={`${isHidden ? "显示" : "隐藏"}${card.label}`}
-                  aria-pressed={isHidden}
-                  onClick={() => toggleHidden(card.key)}
-                >
-                  {isHidden ? <EyeIcon /> : <EyeOffIcon />}
-                </Button>
-              }
-            />
-          )
-        })}
+        ].map((card) => (
+          <SummaryStatCard
+            key={card.key}
+            icon={card.icon}
+            label={card.label}
+            value={
+              <MaskToggle
+                variant="value"
+                label={card.label}
+                hidden={hidden.has(card.key)}
+                onToggle={() => toggleHidden(card.key)}
+              >
+                {card.value}
+              </MaskToggle>
+            }
+            caption={card.caption}
+            loading={card.loading}
+            captionLoading={card.captionLoading}
+          />
+        ))}
         <MonthlySpendCard
           spend={monthSpend.data?.quota}
           spendLoading={monthSpendLoading}
           config={config}
+          hidden={hidden}
+          onToggleHidden={toggleHidden}
         />
       </div>
 
@@ -487,35 +489,5 @@ function ConfigExampleDialog({
         </div>
       </DialogContent>
     </Dialog>
-  )
-}
-
-/**
- * The mask for a hidden figure. Dots have no side bearing, so set flush with
- * the label they read as sitting too far left; a 1px optical inset fixes it
- * (padding, not a transform, so the truncating parent does not clip it).
- */
-function MaskedValue() {
-  return (
-    <span className="inline-block pl-px" aria-label="已隐藏">
-      ••••••
-    </span>
-  )
-}
-
-/**
- * The mask inside a caption sentence (e.g. "累计消费 •••"): three dots set
- * larger than the 14px text so they read as dots, not as punctuation. The
- * box keeps the caption's 20px line (top-aligned) so the row does not grow;
- * the 1px lift centres the dots on the text beside them.
- */
-function CaptionMask() {
-  return (
-    <span
-      className="relative -top-px inline-block align-top text-[22px] leading-5"
-      aria-label="已隐藏"
-    >
-      •••
-    </span>
   )
 }
