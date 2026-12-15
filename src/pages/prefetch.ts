@@ -39,7 +39,7 @@ const ROUTE_DATA: Record<string, (client: QueryClient) => void> = {
     void client.prefetchQuery(userQueries.groups())
     void client.prefetchQuery(pricingQueries.catalog())
   },
-  "/models": (client) => {
+  "/price": (client) => {
     void client.prefetchQuery(siteQueries.status())
     void client.prefetchQuery(userQueries.self())
     void client.prefetchQuery(userQueries.models())

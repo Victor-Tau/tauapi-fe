@@ -217,7 +217,7 @@ function ModelsSkeleton() {
   )
 }
 
-/** Group list + card grid of /models; also the page's own loading state. */
+/** Group list + card grid of /price; also the page's own loading state. */
 export function ModelsBodySkeleton() {
   return (
     <div className="grid gap-6 lg:grid-cols-[14.5rem_minmax(0,1fr)] lg:items-start">
@@ -318,7 +318,7 @@ function GenericSkeleton() {
 const LAYOUTS: Record<string, () => React.JSX.Element> = {
   "/dashboard": DashboardSkeleton,
   "/keys": KeysSkeleton,
-  "/models": ModelsSkeleton,
+  "/price": ModelsSkeleton,
   "/usage": UsageSkeleton,
   "/wallet": WalletSkeleton,
   "/profile": ProfileSkeleton,

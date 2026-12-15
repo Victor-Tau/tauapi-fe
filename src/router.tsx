@@ -174,7 +174,7 @@ export const router = createBrowserRouter([
                 ...page(() => import("@/pages/keys")),
               },
               {
-                path: "/models",
+                path: "/price",
                 handle: { title: "模型列表" } satisfies RouteHandle,
                 ...page(() => import("@/pages/models")),
               },

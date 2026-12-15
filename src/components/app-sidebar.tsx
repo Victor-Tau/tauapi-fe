@@ -24,7 +24,7 @@ import { useTargetPath } from "@/lib/route-target"
 export const NAV_ITEMS = [
   { title: "总览", url: "/dashboard", icon: LayoutDashboardIcon },
   { title: "API 密钥", url: "/keys", icon: KeyRoundIcon },
-  { title: "模型列表", url: "/models", icon: TagsIcon },
+  { title: "模型列表", url: "/price", icon: TagsIcon },
   { title: "用量记录", url: "/usage", icon: ActivityIcon },
   { title: "我的钱包", url: "/wallet", icon: WalletIcon },
   { title: "邀请返利", url: "/referral", icon: GiftIcon },
