@@ -4,8 +4,8 @@ import type { UsageLogFilters } from "@/api/schemas/usage"
 import {
   getMonthlyRanking,
   getOwnDailyTokens,
+  getOwnHourlyUsage,
   getOwnLongRangeTotals,
-  getOwnRangeTotals,
   getOwnTokenTrend,
   getOwnUsageStat,
   listOwnLogs,
@@ -51,11 +51,14 @@ export const usageQueries = {
       queryFn: ({ signal }) => getOwnTokenTrend(range, unit, signal),
       placeholderData: keepPreviousData,
     }),
-  /** Requests, spend and tokens of one range (the dashboard's "today"). */
-  rangeTotals: (range: DateRange) =>
+  /**
+   * Requests, spend and tokens of one range, in total and per hour (the
+   * dashboard's "today" figures and their sparklines): one request.
+   */
+  hourly: (range: DateRange) =>
     queryOptions({
-      queryKey: [...USAGE, "range-totals", range] as const,
-      queryFn: ({ signal }) => getOwnRangeTotals(range, signal),
+      queryKey: [...USAGE, "hourly", range] as const,
+      queryFn: ({ signal }) => getOwnHourlyUsage(range, signal),
       placeholderData: keepPreviousData,
     }),
   /** Totals of a range longer than the site's limit (this month's spend). */

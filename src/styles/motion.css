@@ -321,6 +321,17 @@
         transition: opacity 150ms var(--ease-swift-snappy);
     }
 
+    /* ---- Sparkline: the line is revealed from the left, then its end dot
+       pops in. Once, when the data first arrives; a refresh redraws in
+       place. The reveal clips with room to spare around the plot, so the
+       stroke's edge is not cut. Fill "backwards" only. */
+    .spark-line {
+        animation: spark-line-reveal 620ms var(--ease-swift-fluid) 80ms backwards;
+    }
+    .spark-dot {
+        animation: spark-dot-enter 260ms var(--ease-swift-spring) 560ms backwards;
+    }
+
     /* ---- Refreshing: old content stays while the next version loads ----
        Queries keep the previous data on screen (keepPreviousData) when a
        filter, period or page changes, so the layout never collapses. This
@@ -456,6 +467,18 @@
         opacity: 0;
         translate: 0 4px;
         filter: blur(2px);
+    }
+}
+
+@keyframes spark-line-reveal {
+    from { clip-path: inset(-12px 100% -12px -12px); }
+    to { clip-path: inset(-12px); }
+}
+
+@keyframes spark-dot-enter {
+    from {
+        opacity: 0;
+        scale: 0.4;
     }
 }
 

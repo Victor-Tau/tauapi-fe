@@ -1,8 +1,9 @@
 import { apiClient } from './request'
 import { listSchema, pageSchema, parseData } from './schemas/common'
-import { logSchema, monthlyRankingSchema, quotaDataSchema, statSchema, type UsageLog, type UsageLogFilters } from './schemas/usage'
+import { logSchema, monthlyRankingSchema, quotaDataSchema, statSchema, type QuotaData, type UsageLog, type UsageLogFilters } from './schemas/usage'
 import { queryString, validateFilters } from './shared'
 import { tokenBreakdown } from '@/domain/log-other'
+import { usageByHour, type UsageHour } from '@/domain/usage-hours'
 import { localDateKey, type DateRange } from '@/utils/date'
 
 export async function listOwnLogs(filters: UsageLogFilters = {}, signal?: AbortSignal) {
@@ -162,17 +163,37 @@ export interface RangeTotals {
   tokens: number
 }
 
-/**
- * Totals of one range (at most `log_max_range_days`) from /api/data/self, the
- * server's own hourly aggregates: a single request instead of paging the logs.
- */
-export async function getOwnRangeTotals(range: DateRange, signal?: AbortSignal): Promise<RangeTotals> {
-  const rows = parseData(listSchema(quotaDataSchema), await apiClient.request(`/api/data/self${queryString({ ...range })}`, { signal }), '今日用量')
+function sumQuotaData(rows: readonly QuotaData[]): RangeTotals {
   return rows.reduce<RangeTotals>((totals, row) => ({
     requests: totals.requests + row.count,
     quota: totals.quota + row.quota,
     tokens: totals.tokens + row.token_used,
   }), { requests: 0, quota: 0, tokens: 0 })
+}
+
+/** /api/data/self, the server's own hourly aggregates, for one range (at most `log_max_range_days`). */
+async function getOwnQuotaData(range: DateRange, what: string, signal?: AbortSignal): Promise<QuotaData[]> {
+  return parseData(listSchema(quotaDataSchema), await apiClient.request(`/api/data/self${queryString({ ...range })}`, { signal }), what)
+}
+
+/**
+ * Totals of one range (at most `log_max_range_days`) from /api/data/self:
+ * a single request instead of paging the logs.
+ */
+export async function getOwnRangeTotals(range: DateRange, signal?: AbortSignal): Promise<RangeTotals> {
+  return sumQuotaData(await getOwnQuotaData(range, '用量汇总', signal))
+}
+
+/** A range's totals with the same figures per local hour. */
+export interface HourlyUsage extends RangeTotals {
+  /** Every hour of the range, quiet ones included. */
+  hours: UsageHour[]
+}
+
+/** Totals and the hour-by-hour course of one range (the dashboard's "today"), from the same single request. */
+export async function getOwnHourlyUsage(range: DateRange, signal?: AbortSignal): Promise<HourlyUsage> {
+  const rows = await getOwnQuotaData(range, '今日用量', signal)
+  return { ...sumQuotaData(rows), hours: usageByHour(rows, range) }
 }
 
 /**

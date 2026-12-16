@@ -50,13 +50,15 @@ export function StatCard({
 /**
  * KPI card read top-down (dashboard): a small icon with the label, the
  * figure, then a one-line caption (e.g. the lifetime total under today's
- * figure). The row heights are fixed so loading and masking do not jump.
+ * figure), and optionally the figure's trend line to their right. The row
+ * heights are fixed so loading and masking do not jump.
  */
 export function SummaryStatCard({
   icon: Icon,
   label,
   value,
   caption,
+  trend,
   loading = false,
   captionLoading = loading,
   action,
@@ -65,6 +67,8 @@ export function SummaryStatCard({
   label: ReactNode
   value: ReactNode
   caption?: ReactNode
+  /** A sparkline of the figure, right of the figure and its caption. */
+  trend?: ReactNode
   loading?: boolean
   /** The caption's figure may come from a slower query than the main one. */
   captionLoading?: boolean
@@ -79,22 +83,34 @@ export function SummaryStatCard({
           <span className="ml-auto flex shrink-0 items-center">{action}</span>
         )}
       </div>
-      <div className="flex h-10 items-center">
-        {loading ? (
-          <Skeleton className="h-8 w-32 rounded-lg bg-sk-strong" />
-        ) : (
-          <span className="min-w-0 truncate text-3xl leading-10 font-semibold tracking-[-0.4px] tabular-nums">
-            {value}
-          </span>
-        )}
-      </div>
-      <div className="flex min-h-5 items-center text-sm text-muted-foreground tabular-nums">
-        {captionLoading ? (
-          <Skeleton className="h-4 w-24 rounded-md bg-sk-soft" />
-        ) : (
-          // Spans the row, so a click target overlaid past the caption's
-          // figure (dashboard MaskToggle) is not clipped by the truncation.
-          <span className="min-w-0 flex-1 truncate">{caption}</span>
+      <div className="flex items-end">
+        <div className="flex min-w-0 flex-col gap-2">
+          <div className="flex h-10 items-center">
+            {loading ? (
+              <Skeleton className="h-8 w-32 rounded-lg bg-sk-strong" />
+            ) : (
+              <span className="min-w-0 truncate text-3xl leading-10 font-semibold tracking-[-0.4px] tabular-nums">
+                {value}
+              </span>
+            )}
+          </div>
+          <div className="flex min-h-5 items-center text-sm text-muted-foreground tabular-nums">
+            {captionLoading ? (
+              <Skeleton className="h-4 w-24 rounded-md bg-sk-soft" />
+            ) : (
+              // Spans the row, so a click target overlaid past the caption's
+              // figure (dashboard MaskToggle) is not clipped by the truncation.
+              <span className="min-w-0 flex-1 truncate">{caption}</span>
+            )}
+          </div>
+        </div>
+        {/* The figure and its caption come first: the trend only takes the
+            width they leave (at most 96px, at the card's edge), so it never
+            truncates them, and with less than 48px left it is not shown. */}
+        {trend && !loading && (
+          <div className="@container/trend ml-auto max-w-24 min-w-0 flex-[1_1_0%]">
+            <div className="hidden @[3rem]/trend:block">{trend}</div>
+          </div>
         )}
       </div>
     </Card>

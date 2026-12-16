@@ -50,6 +50,8 @@ export const quotaDataSchema = z.object({
   quota: nonnegative,
 })
 
+export type QuotaData = z.infer<typeof quotaDataSchema>
+
 /** Query parameters of the log endpoints, checked before a request is sent. */
 export const logFiltersSchema = z
   .object({

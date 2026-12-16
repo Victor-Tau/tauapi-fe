@@ -1,4 +1,4 @@
-import { Fragment, useState } from "react"
+import { Fragment, useMemo, useState } from "react"
 import {
   ActivityIcon,
   ChartColumnIcon,
@@ -11,10 +11,12 @@ import { Link } from "react-router"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 
 import type { TrendUnit } from "@/api/usage"
+import type { UsageHour } from "@/domain/usage-hours"
 import { ErrorAlert } from "@/components/error-alert"
 import { CopyButton } from "@/components/copy-button"
 import { PageHeading } from "@/components/page-heading"
 import { RefreshButton } from "@/components/refresh-button"
+import { Sparkline, type SparkPoint } from "@/components/sparkline"
 import { SummaryStatCard } from "@/components/stat-card"
 import { Button } from "@/components/ui/button"
 import {
@@ -83,6 +85,31 @@ const PERIODS = {
 
 type Period = keyof typeof PERIODS
 
+const hourLabel = new Intl.DateTimeFormat("zh-CN", {
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+})
+
+/**
+ * Today's hours as sparkline points. The last hour is still running, so its
+ * heading says so ("08:00 至今"): a low end is not a drop.
+ */
+function hourlyPoints(
+  hours: readonly UsageHour[],
+  value: (hour: UsageHour) => number,
+  format: (value: number) => string,
+): SparkPoint[] {
+  return hours.map((hour, index) => {
+    const time = hourLabel.format(hour.start * 1000)
+    return {
+      title: index === hours.length - 1 ? `${time} 至今` : time,
+      value: value(hour),
+      text: format(value(hour)),
+    }
+  })
+}
+
 function isPeriod(value: unknown): value is Period {
   return typeof value === "string" && value in PERIODS
 }
@@ -115,7 +142,23 @@ export default function DashboardPage() {
   const profile = self.data ?? user
   // "Today" is fixed per visit (it ends at "now"); refresh moves it forward.
   const [todayRange, setTodayRange] = useState(() => resolvePreset("today"))
-  const today = useQuery(usageQueries.rangeTotals(todayRange))
+  const today = useQuery(usageQueries.hourly(todayRange))
+  // Hour by hour, beside today's two figures (same response as the totals).
+  const hours = today.data?.hours
+  const spendPoints = useMemo(
+    () =>
+      hours &&
+      hourlyPoints(
+        hours,
+        (hour) => hour.quota,
+        (quota) => formatQuota(quota, config),
+      ),
+    [hours, config],
+  )
+  const requestPoints = useMemo(
+    () => hours && hourlyPoints(hours, (hour) => hour.requests, formatNumber),
+    [hours],
+  )
   // This Beijing month's spend (the ranking's month); it may exceed the
   // site's range limit, so it is summed in windows once the limit is known.
   const [monthRange, setMonthRange] = useState(() => beijingMonthRange())
@@ -128,10 +171,10 @@ export default function DashboardPage() {
     (site.isPending || monthSpend.fetchStatus !== "idle")
 
   const failing = [today, monthSpend, trend, site].filter(
-    (query) => query.isError
+    (query) => query.isError,
   )
   const fetching = [self, today, monthSpend, trend, site].some(
-    (q) => q.isFetching
+    (q) => q.isFetching,
   )
 
   function selectPeriod(next: Period) {
@@ -190,6 +233,7 @@ export default function DashboardPage() {
               </Link>
             ),
             captionLoading: false,
+            trend: undefined,
           },
           {
             key: "used",
@@ -211,6 +255,11 @@ export default function DashboardPage() {
               </>
             ),
             captionLoading: self.isPending,
+            trend: spendPoints && {
+              points: spendPoints,
+              name: "今日消费逐小时走势",
+              label: "消费",
+            },
           },
           {
             key: "requests",
@@ -233,6 +282,11 @@ export default function DashboardPage() {
               </>
             ),
             captionLoading: self.isPending,
+            trend: requestPoints && {
+              points: requestPoints,
+              name: "今日请求逐小时走势",
+              label: "请求",
+            },
           },
         ].map((card) => (
           <SummaryStatCard
@@ -250,6 +304,15 @@ export default function DashboardPage() {
               </MaskToggle>
             }
             caption={card.caption}
+            trend={
+              card.trend && (
+                // A masked figure keeps its line but not the line's values.
+                <Sparkline
+                  {...card.trend}
+                  interactive={!hidden.has(card.key)}
+                />
+              )
+            }
             loading={card.loading}
             captionLoading={card.captionLoading}
           />
@@ -292,7 +355,7 @@ export default function DashboardPage() {
                   // The server rejects ranges beyond its log range limit.
                   const tooLong = exceedsMaxRange(
                     resolvePreset(PERIODS[key].preset),
-                    config?.log_max_range_days
+                    config?.log_max_range_days,
                   )
                   return (
                     <ToggleGroupItem
